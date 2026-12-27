@@ -1,6 +1,7 @@
 import { tr } from "../../i18n/index.ts";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useDeferPageUpdate } from "../../engine/pageUpdate.ts";
+import { AP_SPEC } from "../../engine/apRadioSpec.ts";
 import {
   IconChevronRight as ChevronRight,
   IconRefresh as RefreshCw,
@@ -587,11 +588,11 @@ export function HardwareRadioSection({
           <div className="text-[length:var(--u5-fs-sm)] text-[var(--u5-ink-3)]">{tr("5G 峰值速率")}</div>
           <div className="u5-mono mt-1 flex items-baseline gap-1">
             <span className="text-[length:var(--u5-fs-lg)] font-semibold leading-tight text-[var(--u5-ink)]">
-              {r5g?.maxRateMbps ? Math.round(r5g.maxRateMbps).toLocaleString() : "—"}
+              {AP_SPEC.peak5gMbps.toLocaleString()}
             </span>
             <span className="text-[length:var(--u5-fs-sm)] text-[var(--u5-ink-3)]">Mbps</span>
           </div>
-          <div className="u5-mono mt-1 truncate text-[length:var(--u5-fs-sm)] text-[var(--u5-ink-3)]">{tr("{0} 台 5G 终端", count5g)}</div>
+          <div className="u5-mono mt-1 truncate text-[length:var(--u5-fs-sm)] text-[var(--u5-ink-3)]">{tr("{0} 台 5G 终端 · {1} 规格", count5g, AP_SPEC.family)}</div>
         </div>
 
         <div className="min-w-0 border-t border-[var(--u5-hairline)] pt-3 lg:border-t-0 lg:pl-5 lg:pt-0">
