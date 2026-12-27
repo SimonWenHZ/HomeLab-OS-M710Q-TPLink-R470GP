@@ -1,0 +1,206 @@
+{
+  "hostName": "M710Q",
+  "routerLabel": "主路由本机",
+  "gatewayIp": "192.168.2.1",
+  "lanSubnet": "192.168.2.0/24",
+  "rescuePort": 4443,
+  "allowedHosts": [
+    "192.168.2.1"
+  ],
+  "apNodes": [
+    {
+      "id": "ac-main",
+      "name": "弱电箱 AC",
+      "model": "TL-R470GP-AC 4.0",
+      "ip": "192.168.2.3",
+      "provider": "tplinkr",
+      "httpUsername": "admin",
+      "httpPassword": "******",
+      "isController": true,
+      "location": "弱电箱",
+      "uplinkNode": "router",
+      "uplinkBand": "wired",
+      "isMesh": false
+    }
+  ],
+  "driveRoots": [
+    {
+      "key": "sata",
+      "label": "SATA 数据存储卷",
+      "subtitle": "/mnt/sata1-4",
+      "path": "/mnt/sata1-4",
+      "filesystem": "ext4",
+      "requireMount": true
+    }
+  ],
+  "storageMounts": {
+    "primaryMount": "/mnt/sata1-4",
+    "overlayMount": "/overlay",
+    "primaryBlockDev": "/dev/sda4",
+    "overlayBlockDev": "/dev/sda3",
+    "primaryFormFactor": "2.5 英寸 SATA SSD",
+    "overlayFs": "ext4",
+    "primaryFs": "ext4",
+    "primaryLabel": "SATA 数据卷",
+    "overlayLabel": "系统 overlay",
+    "routerDataDir": "/mnt/sata1-4/Software/HomeLab-OS",
+    "overlayFormFactor": "squashfs overlay"
+  },
+  "probeTargets": {
+    "localUrl": "https://192.168.2.1:443",
+    "extraTcp": [
+      "192.168.2.3:443",
+      "127.0.0.1:9090"
+    ],
+    "localDns": "127.0.0.1:53",
+    "pingHosts": [
+      "223.5.5.5"
+    ],
+    "proxyGroups": [
+      "🌐自动选择",
+      "🔘国外流量"
+    ]
+  },
+  "speedTest": {
+    "proxyGroup": "🌐自动选择",
+    "serverId": "3633",
+    "excludeServerIds": [
+      "30852"
+    ],
+    "downloadSources": [
+      {
+        "name": "Tsinghua TUNA",
+        "url": "https://mirrors.tuna.tsinghua.edu.cn/ubuntu-releases/24.04/ubuntu-24.04.5-live-server-amd64.iso"
+      },
+      {
+        "name": "Huawei Cloud",
+        "url": "https://mirrors.huaweicloud.com/ubuntu-releases/24.04/ubuntu-24.04.5-live-server-amd64.iso"
+      },
+      {
+        "name": "USTC",
+        "url": "https://mirrors.ustc.edu.cn/ubuntu-releases/24.04/ubuntu-24.04.5-live-server-amd64.iso"
+      }
+    ]
+  },
+  "ioLayout": {
+    "usb2Ports": 0,
+    "usb3Ports": 6,
+    "onboardUsb": []
+  },
+  "escapeInterface": "pppoe-wan",
+  "roomPresence": {},
+  "chassis": {
+    "model": "M710q",
+    "plate": "Lenovo",
+    "widthMm": 179,
+    "depthMm": 182.9,
+    "heightMm": 34.5,
+    "cornerMm": 8,
+    "louvres": 30,
+    "cooling": "blower",
+    "front": {
+      "ports": [
+        {
+          "id": "Power",
+          "kind": "power",
+          "x": 16,
+          "y": 17.2
+        },
+        {
+          "id": "USB1",
+          "kind": "usb3",
+          "x": 64,
+          "y": 17.2
+        },
+        {
+          "id": "USB2",
+          "kind": "usb3",
+          "x": 82,
+          "y": 17.2
+        },
+        {
+          "id": "JACK",
+          "kind": "jack",
+          "x": 160,
+          "y": 17.2
+        }
+      ]
+    },
+    "rear": {
+      "ports": [
+        {
+          "id": "DC-20V",
+          "kind": "dc",
+          "x": 14,
+          "y": 17.2
+        },
+        {
+          "id": "DP1",
+          "kind": "dp",
+          "x": 38,
+          "y": 17.2
+        },
+        {
+          "id": "DP2",
+          "kind": "dp",
+          "x": 57,
+          "y": 17.2
+        },
+        {
+          "id": "USB3-1",
+          "kind": "usb3",
+          "x": 80,
+          "y": 17.2
+        },
+        {
+          "id": "USB3-2",
+          "kind": "usb3",
+          "x": 96,
+          "y": 17.2
+        },
+        {
+          "id": "USB2-1",
+          "kind": "usb2",
+          "x": 112,
+          "y": 17.2
+        },
+        {
+          "id": "USB2-2",
+          "kind": "usb2",
+          "x": 126,
+          "y": 17.2
+        },
+        {
+          "id": "ETH1",
+          "kind": "rj45",
+          "x": 156,
+          "y": 17.2,
+          "label": "LAN"
+        }
+      ]
+    },
+    "sides": [
+      {
+        "side": "left",
+        "features": [
+          {
+            "kind": "louvre",
+            "at": 0.5,
+            "count": 18
+          }
+        ]
+      },
+      {
+        "side": "right",
+        "features": [
+          {
+            "kind": "louvre",
+            "at": 0.5,
+            "count": 18
+          }
+        ]
+      }
+    ]
+  },
+  "trafficStatsSince": "2026-12-27T05:16:49+08:00"
+}

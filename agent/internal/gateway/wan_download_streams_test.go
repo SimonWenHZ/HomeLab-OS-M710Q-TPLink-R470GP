@@ -1,0 +1,107 @@
+package gateway
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"strconv"
+	"strings"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"homelab-agent/internal/config"
+)
+
+// A domestic mirror caps one connection, so the run has to open several at
+// once. This server answers ranges forever and records how many streams were
+// live together; the measured rate must reflect their combined throughput.
+func TestMeasureWANDownloadOpensParallelStreams(t *testing.T) {
+	const perStreamBytesPerSec = 4 << 20 // 4 MiB/s per connection
+	const imageSize = int64(4 << 30)
+
+	var live, peak atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		now := live.Add(1)
+		defer live.Add(-1)
+		for {
+			old := peak.Load()
+			if now <= old || peak.CompareAndSwap(old, now) {
+				break
+			}
+		}
+		start := int64(0)
+		if rng := r.Header.Get("Range"); rng != "" {
+			if spec, ok := strings.CutPrefix(rng, "bytes="); ok {
+				if head, _, found := strings.Cut(spec, "-"); found {
+					start, _ = strconv.ParseInt(head, 10, 64)
+				}
+			}
+		}
+		w.Header().Set("Content-Range", "bytes "+strconv.FormatInt(start, 10)+"-"+strconv.FormatInt(imageSize-1, 10)+"/"+strconv.FormatInt(imageSize, 10))
+		w.Header().Set("Content-Length", strconv.FormatInt(imageSize-start, 10))
+		w.Header().Set("Content-Type", "application/octet-stream")
+		w.WriteHeader(http.StatusPartialContent)
+		if r.Method == http.MethodHead || strings.HasPrefix(r.Header.Get("Range"), "bytes=0-0") {
+			return
+		}
+		buf := make([]byte, 64<<10)
+		for {
+			select {
+			case <-r.Context().Done():
+				return
+			default:
+			}
+			if _, err := w.Write(buf); err != nil {
+				return
+			}
+			if f, ok := w.(http.Flusher); ok {
+				f.Flush()
+			}
+			// Throttle to the per-connection rate so five streams must be live
+			// at once to reach 20 MiB/s.
+			time.Sleep(time.Duration(float64(len(buf)) / float64(perStreamBytesPerSec) * float64(time.Second)))
+		}
+	}))
+	defer server.Close()
+
+	site := config.SpeedTestConfig{DownloadSources: []config.SpeedTestSource{{Name: "local", URL: server.URL + "/ubuntu-releases/24.04/test.iso", UserAgent: "test"}}}
+	var sink strings.Builder
+	res, err := MeasureWANDownload(context.Background(), site, &TrafficMeter{}, json.NewEncoder(&sink))
+	if err != nil {
+		t.Fatalf("measure: %v (events: %s)", err, sink.String())
+	}
+	if got := peak.Load(); got < int32(wanDownloadStreams) {
+		t.Fatalf("only %d streams were live together, want at least %d", got, wanDownloadStreams)
+	}
+	one := perStreamBytesPerSec * 8 / 1e6
+	want := one * float64(wanDownloadStreams)
+	if res.Mbps < one*2 || res.Mbps > want*1.35 {
+		t.Fatalf("measured %.1f Mbps, want it to sum several streams (one stream = %.1f, %d streams = %.1f)", res.Mbps, one, wanDownloadStreams, want)
+	}
+}
+
+func TestStreamOffsetSplitsTheImage(t *testing.T) {
+	size := int64(2 << 30) // 2 GiB
+	base := size * wanDownloadStartPC / 100
+	seen := map[int64]bool{}
+	for i := 0; i < wanDownloadStreams; i++ {
+		off := streamOffset(base, size, i)
+		if off < base || off >= size {
+			t.Fatalf("stream %d offset %d outside [%d,%d)", i, off, base, size)
+		}
+		if seen[off] {
+			t.Fatalf("stream %d reuses offset %d", i, off)
+		}
+		seen[off] = true
+	}
+	// A mirror that ignores Range reports no size: every stream starts at zero.
+	if off := streamOffset(0, 0, 3); off != 0 {
+		t.Fatalf("unknown size offset = %d, want 0", off)
+	}
+	// A tiny image cannot be split without a stream finishing early.
+	if off := streamOffset(0, 8<<20, 2); off != 0 {
+		t.Fatalf("small image offset = %d, want 0", off)
+	}
+}
