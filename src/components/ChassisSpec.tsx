@@ -2,11 +2,22 @@ import { memo, useId, type ReactNode } from "react";
 import type { ChassisPort, ChassisSpec, EthernetPort, HardwareIOTelemetry } from "../types/network";
 import { BRAND_BADGE, BRAND_I_DOT } from "./brandBadge";
 import { HDMI_H, HDMI_PATHS, HDMI_W } from "./hdmiWordmark";
-// The signed-off front plate, rasterised at 10 px/mm. The 3D scene gives this face about
-// 2.6 px/mm, which turns its 0.29 mm silkscreen into fog; the plate keeps its detail when
-// it arrives as pixels instead of hairlines.
+// The signed-off front plate, rasterised from the vector art. The 3D scene gives this face
+// about 2.6 px/mm, which turns its 0.29 mm silkscreen into fog; the plate keeps its detail
+// when it arrives as pixels instead of hairlines.
+// Two densities ship: a 3680 px plate for desktop, and a 1024 px one for phones. A phone
+// layers this face at 3x DPR inside a 3D transform, and the full plate alone is ~10 MB of
+// decoded texture — enough to get the tab killed while it re-rasterises during a drag.
 import frontPlateArt from "../assets/m710q-front-plate.png";
 import rearPlateArt from "../assets/m710q-rear-plate.png";
+import frontPlateArtSmall from "../assets/m710q-front-plate-sm.png";
+import rearPlateArtSmall from "../assets/m710q-rear-plate-sm.png";
+
+// Resolved once: the plate density never needs to follow a resize, and a media query here
+// keeps the heavy plate out of the phone bundle's decode path entirely.
+const smallScreen = typeof window !== "undefined"
+  && typeof window.matchMedia === "function"
+  && window.matchMedia("(max-width: 820px)").matches;
 
 // Geometry lives in millimetres of the real case: a panel viewBox is its own width and
 // height, the lid is the inset lid area, so every glyph is measured instead of stretched.
@@ -745,7 +756,7 @@ export function SpecPanel({ spec, front, ports, io, online, still, artPrefix }: 
       </defs>
       {front && isLenovoFace(spec) ? (
         <>
-          <image href={frontPlateArt} x={0} y={0} width={spec.widthMm} height={spec.heightMm}
+          <image href={smallScreen ? frontPlateArtSmall : frontPlateArt} x={0} y={0} width={spec.widthMm} height={spec.heightMm}
             preserveAspectRatio="none" />
           {/* The plate is the drawing; the paint layer underneath is kept only so the sockets
               stay clickable, and the power lamp is redrawn so it still follows the box. */}
@@ -756,7 +767,7 @@ export function SpecPanel({ spec, front, ports, io, online, still, artPrefix }: 
         </>
       ) : !front && isLenovoFace(spec) ? (
         <>
-          <image href={rearPlateArt} x={0} y={0} width={spec.widthMm} height={spec.heightMm}
+          <image href={smallScreen ? rearPlateArtSmall : rearPlateArt} x={0} y={0} width={spec.widthMm} height={spec.heightMm}
             preserveAspectRatio="none" />
           <g opacity={0}><LenovoRearPlate online={online} still={still} /></g>
           {/* The two leads that really leave this box: the network run out of the lower LAN
