@@ -7,6 +7,7 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -24,20 +25,27 @@ import (
 //
 // One TCP stream against a domestic mirror tops out well below a gigabit line,
 // and any single mirror caps the aggregate on its own. The run therefore opens
-// wanDownloadStreams parallel range streams and spreads them over every mirror
-// that answered the probe, counting their combined bytes: what a real
+// wanDownloadStreams parallel range streams and spreads them over the fastest
+// mirrors that answered the probe, counting their combined bytes: what a real
 // multi-connection client does, and the only way one server's share limit stops
 // hiding the line. The reported number is still a lower bound of the line.
 const (
 	wanDownloadWarmup  = 2500 * time.Millisecond
 	wanDownloadMeasure = 8 * time.Second
-	wanDownloadBudget  = 22 * time.Second
 	wanDownloadStall   = 3 * time.Second
 	// wanDownloadStreams is the number of parallel TCP connections opened at
-	// once, shared across all reachable mirrors. Ten is the count the console
-	// asks for on this box; more than that only adds handshakes against mirrors
-	// that already cap per-connection rate.
+	// once, shared across the selected mirrors. Ten is the count the console asks
+	// for on this box; twelve measured slower on the same line, so more only adds
+	// handshakes against mirrors that already cap per-connection rate.
 	wanDownloadStreams = 10
+	// wanDownloadRankWindow is the single-stream sample each reachable mirror
+	// gets before the real run. Which mirror is fastest depends on the ISP the
+	// panel sits behind - university mirrors are quick from one carrier and
+	// throttled from another - so the list cannot be fixed at build time.
+	wanDownloadRankWindow = 1200 * time.Millisecond
+	// wanDownloadMaxSources caps how many mirrors the stream budget is spread
+	// over: past four there are too few streams per host to fill it.
+	wanDownloadMaxSources = 4
 	// wanDownloadStartPC reads from this percentage into the image so the run
 	// never starts against a cached head or a partially warm CDN edge.
 	wanDownloadStartPC = 35
@@ -50,20 +58,22 @@ const (
 
 const wanDownloadISO = "/ubuntu-releases/24.04/ubuntu-24.04.5-live-server-amd64.iso"
 
-// defaultWANDownloadSources is used when site.json does not define its own list.
-// All four mirrors were benchmarked from this line and are ordered by the
-// per-connection share they gave: XJTU (286 Mbps single stream), BFSU (212),
-// HUST (173), TUNA (97). The order also decides who gets the leftover streams
-// when ten does not divide evenly. Huawei (HTTP 418 to any non-browser client),
-// USTC (HTTP 403), NJU (redirect loop), JLU/SDU/SJTUG (no plain 206) and 163
-// (under 4 Mbps) are deliberately absent - they either fail outright or would
-// only drag the total down.
+// defaultWANDownloadSources is the candidate pool used when site.json does not
+// define its own: four university mirrors that measured well on a Guangxi
+// Telecom line plus three commercial clouds that are quick from other carriers,
+// where the campus mirrors are throttled. Nothing here is required to work - the
+// probe drops whatever refuses, and the rank sample keeps only the fastest few,
+// so the same pool adapts to a China Unicom or China Mobile line instead of
+// hardcoding one ISP's answer.
 func defaultWANDownloadSources() []config.SpeedTestSource {
 	return []config.SpeedTestSource{
 		{Name: "XJTU", URL: "https://mirrors.xjtu.edu.cn" + wanDownloadISO, UserAgent: wanDownloadUA},
 		{Name: "BFSU", URL: "https://mirrors.bfsu.edu.cn" + wanDownloadISO, UserAgent: wanDownloadUA},
 		{Name: "HUST", URL: "https://mirrors.hust.edu.cn" + wanDownloadISO, UserAgent: wanDownloadUA},
 		{Name: "Tsinghua TUNA", URL: "https://mirrors.tuna.tsinghua.edu.cn" + wanDownloadISO, UserAgent: wanDownloadUA},
+		{Name: "USTC", URL: "https://mirrors.ustc.edu.cn" + wanDownloadISO, UserAgent: wanDownloadUA},
+		{Name: "Huawei Cloud", URL: "https://mirrors.huaweicloud.com" + wanDownloadISO, UserAgent: wanDownloadUA},
+		{Name: "Aliyun", URL: "https://mirrors.aliyun.com" + wanDownloadISO, UserAgent: wanDownloadUA},
 	}
 }
 
@@ -121,24 +131,93 @@ type wanDownloadTarget struct {
 	transport *http.Transport
 }
 
-// MeasureWANDownload probes every configured mirror in parallel and then pulls
-// from all reachable ones at the same time, so a per-server cap cannot mask a
-// gigabit line.
+// MeasureWANDownload probes every configured mirror in parallel, samples each
+// reachable one, and then pulls from the fastest few at the same time, so a
+// per-server cap cannot mask a gigabit line.
 func MeasureWANDownload(ctx context.Context, site config.SpeedTestConfig, meter *TrafficMeter, output *json.Encoder) (WANDownloadResult, error) {
 	sources := wanDownloadSources(site)
 	targets, down, err := probeWANDownloadSources(ctx, sources, meter)
 	if err != nil {
 		return WANDownloadResult{}, err
 	}
-	if len(down) > 0 {
-		_ = output.Encode(WANEvent{Phase: "retry", Message: fmt.Sprintf("镜像 %s 不可用，本次只从 %d 个源拉取", strings.Join(down, "、"), len(targets))})
-	}
+	all := targets
+	targets = rankWANDownloadSources(ctx, all)
 	defer func() {
-		for _, t := range targets {
+		for _, t := range all {
 			t.transport.CloseIdleConnections()
 		}
 	}()
+	if len(down) > 0 {
+		_ = output.Encode(WANEvent{Phase: "retry", Message: fmt.Sprintf("镜像 %s 不可用，本次只从 %d 个源拉取", strings.Join(down, "、"), len(targets))})
+	}
 	return measureWANDownloadSources(ctx, targets, meter, output)
+}
+
+// rankWANDownloadSources samples every reachable mirror with one short stream and
+// keeps the fastest wanDownloadMaxSources of them. The point is portability: a
+// campus mirror that is quick on one carrier is throttled on another, so the run
+// has to decide at runtime instead of trusting the order written in site.json. A
+// mirror that yields nothing in the sample window is dropped, which also removes
+// whatever the size probe accepted but turned out to be unusable.
+func rankWANDownloadSources(ctx context.Context, targets []wanDownloadTarget) []wanDownloadTarget {
+	if len(targets) <= 1 {
+		return targets
+	}
+	scores := make([]int64, len(targets))
+	var wg sync.WaitGroup
+	for i := range targets {
+		wg.Add(1)
+		go func(i int) {
+			defer sysx.RecoverTask("wan.download_rank")
+			defer wg.Done()
+			t := targets[i]
+			sampleCtx, cancel := context.WithTimeout(ctx, wanDownloadRankWindow)
+			defer cancel()
+			body, err := openWANDownload(sampleCtx, t.client, t.src, t.base)
+			if err != nil {
+				return
+			}
+			defer body.Close()
+			buf := make([]byte, 128*1024)
+			var got int64
+			for {
+				n, readErr := body.Read(buf)
+				if n > 0 {
+					got += int64(n)
+				}
+				if readErr != nil {
+					break
+				}
+			}
+			scores[i] = got
+		}(i)
+	}
+	wg.Wait()
+
+	order := make([]int, len(targets))
+	for i := range order {
+		order[i] = i
+	}
+	sort.SliceStable(order, func(a, b int) bool {
+		return scores[order[a]] > scores[order[b]]
+	})
+
+	ranked := make([]wanDownloadTarget, 0, len(targets))
+	for _, idx := range order {
+		if scores[idx] <= 0 {
+			continue
+		}
+		ranked = append(ranked, targets[idx])
+	}
+	if len(ranked) == 0 {
+		// Every mirror produced bytes during the size probe but none inside the
+		// sample window: fall back to the probe order rather than failing.
+		return targets
+	}
+	if len(ranked) > wanDownloadMaxSources {
+		ranked = ranked[:wanDownloadMaxSources]
+	}
+	return ranked
 }
 
 // probeWANDownloadSources asks each mirror for its size in parallel. The second

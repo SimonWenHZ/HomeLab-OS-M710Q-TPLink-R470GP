@@ -187,3 +187,66 @@ func peakLive(live ...*atomic.Int32) int32 {
 	}
 	return max
 }
+
+// Mirrors are ranked by a short sample before the run: which one is fastest
+// depends on the carrier the panel sits behind, so a mirror that is slow here
+// must not keep taking a quarter of the streams.
+func TestMeasureWANDownloadKeepsFastestMirrors(t *testing.T) {
+	const imageSize = int64(4 << 30)
+
+	newMirror := func(rate int) *httptest.Server {
+		return httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			start := int64(0)
+			if spec, ok := strings.CutPrefix(r.Header.Get("Range"), "bytes="); ok {
+				if head, _, found := strings.Cut(spec, "-"); found {
+					start, _ = strconv.ParseInt(head, 10, 64)
+				}
+			}
+			w.Header().Set("Content-Range", "bytes "+strconv.FormatInt(start, 10)+"-"+strconv.FormatInt(imageSize-1, 10)+"/"+strconv.FormatInt(imageSize, 10))
+			w.Header().Set("Content-Length", strconv.FormatInt(imageSize-start, 10))
+			w.Header().Set("Content-Type", "application/octet-stream")
+			w.WriteHeader(http.StatusPartialContent)
+			if strings.HasPrefix(r.Header.Get("Range"), "bytes=0-0") {
+				return
+			}
+			buf := make([]byte, 64<<10)
+			for {
+				select {
+				case <-r.Context().Done():
+					return
+				default:
+				}
+				if _, err := w.Write(buf); err != nil {
+					return
+				}
+				if f, ok := w.(http.Flusher); ok {
+					f.Flush()
+				}
+				time.Sleep(time.Duration(float64(len(buf)) / float64(rate<<20) * float64(time.Second)))
+			}
+		}))
+	}
+
+	rates := []int{8, 6, 4, 2, 1}
+	names := []string{"fast", "second", "third", "fourth", "slowest"}
+	sources := make([]config.SpeedTestSource, 0, len(rates))
+	for i, rate := range rates {
+		server := newMirror(rate)
+		defer server.Close()
+		sources = append(sources, config.SpeedTestSource{Name: names[i], URL: server.URL + "/ubuntu-releases/24.04/test.iso", UserAgent: "test"})
+	}
+
+	var sink strings.Builder
+	res, err := MeasureWANDownload(context.Background(), config.SpeedTestConfig{DownloadSources: sources}, &TrafficMeter{}, json.NewEncoder(&sink))
+	if err != nil {
+		t.Fatalf("measure: %v (events: %s)", err, sink.String())
+	}
+	if strings.Contains(res.Source, "slowest") {
+		t.Fatalf("label %q kept the slowest mirror past the cap of %d", res.Source, wanDownloadMaxSources)
+	}
+	for _, want := range []string{"fast", "second", "third", "fourth"} {
+		if !strings.Contains(res.Source, want) {
+			t.Fatalf("label %q dropped %q", res.Source, want)
+		}
+	}
+}
