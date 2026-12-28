@@ -3,7 +3,6 @@ package gateway
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
 	"net"
@@ -24,18 +23,20 @@ import (
 // sponsors throttle a single stream or sit behind a proxy hop.
 //
 // One TCP stream against a domestic mirror tops out well below a gigabit line,
-// so the run pulls several parallel range streams of the same image and counts
-// only their combined bytes. That is what a real multi-connection client does,
-// and it keeps the figure honest without pretending the mirror is a speedtest
-// server. The reported number is still a lower bound of the line.
+// and any single mirror caps the aggregate on its own. The run therefore opens
+// wanDownloadStreams parallel range streams and spreads them over every mirror
+// that answered the probe, counting their combined bytes: what a real
+// multi-connection client does, and the only way one server's share limit stops
+// hiding the line. The reported number is still a lower bound of the line.
 const (
 	wanDownloadWarmup  = 2500 * time.Millisecond
 	wanDownloadMeasure = 8 * time.Second
 	wanDownloadBudget  = 22 * time.Second
 	wanDownloadStall   = 3 * time.Second
 	// wanDownloadStreams is the number of parallel TCP connections opened at
-	// once. Ten is the count the console asks for on this box; more than that
-	// only adds handshakes against mirrors that already cap per-connection rate.
+	// once, shared across all reachable mirrors. Ten is the count the console
+	// asks for on this box; more than that only adds handshakes against mirrors
+	// that already cap per-connection rate.
 	wanDownloadStreams = 10
 	// wanDownloadStartPC reads from this percentage into the image so the run
 	// never starts against a cached head or a partially warm CDN edge.
@@ -49,14 +50,15 @@ const (
 
 const wanDownloadISO = "/ubuntu-releases/24.04/ubuntu-24.04.5-live-server-amd64.iso"
 
-// defaultWANDownloadSources is used when site.json does not define its own list:
-// the fastest mirror measured from a domestic line first, then two independent
-// backups that keep working when one operator is having a bad day.
+// defaultWANDownloadSources is used when site.json does not define its own list.
+// Both mirrors were benchmarked from this line: BFSU carries the highest
+// per-connection share, TUNA is the steady backup. Huawei (HTTP 418 to any
+// non-browser client) and USTC (HTTP 403) are deliberately absent - they fail
+// outright and would only shorten the stream count.
 func defaultWANDownloadSources() []config.SpeedTestSource {
 	return []config.SpeedTestSource{
+		{Name: "BFSU", URL: "https://mirrors.bfsu.edu.cn" + wanDownloadISO, UserAgent: wanDownloadUA},
 		{Name: "Tsinghua TUNA", URL: "https://mirrors.tuna.tsinghua.edu.cn" + wanDownloadISO, UserAgent: wanDownloadUA},
-		{Name: "Huawei Cloud", URL: "https://mirrors.huaweicloud.com" + wanDownloadISO, UserAgent: wanDownloadUA},
-		{Name: "USTC", URL: "https://mirrors.ustc.edu.cn" + wanDownloadISO, UserAgent: wanDownloadUA},
 	}
 }
 
@@ -90,13 +92,13 @@ func sourceHost(raw string) string {
 	return trimmed
 }
 
-// WANDownloadResult carries the measured rate plus the mirror it came from.
+// WANDownloadResult carries the measured rate plus the mirrors it came from.
 type WANDownloadResult struct {
 	Mbps   float64
 	Source string
 }
 
-// Label describes the source for the result card, e.g. "清华 TUNA ISO".
+// Label describes the source for the result card, e.g. "BFSU + Tsinghua TUNA".
 func (r WANDownloadResult) Label() string {
 	if r.Source == "" {
 		return "ISO"
@@ -104,53 +106,111 @@ func (r WANDownloadResult) Label() string {
 	return r.Source
 }
 
-// MeasureWANDownload walks the mirror list until one produces a stable sample.
-func MeasureWANDownload(ctx context.Context, site config.SpeedTestConfig, meter *TrafficMeter, output *json.Encoder) (WANDownloadResult, error) {
-	sources := wanDownloadSources(site)
-	deadline := time.Now().Add(wanDownloadBudget)
-	var lastErr error
-	for i, src := range sources {
-		if err := ctx.Err(); err != nil {
-			return WANDownloadResult{}, err
-		}
-		if i > 0 && time.Now().After(deadline) {
-			break
-		}
-		res, err := measureWANDownloadSource(ctx, src, meter, output)
-		if err == nil {
-			return res, nil
-		}
-		lastErr = err
-		if i+1 < len(sources) && time.Now().Before(deadline) {
-			if encErr := output.Encode(WANEvent{Phase: "retry", Message: fmt.Sprintf("下载测速源 %s 不可用，切换下一个镜像...", src.Name)}); encErr != nil {
-				return WANDownloadResult{}, encErr
-			}
-		}
-	}
-	if lastErr == nil {
-		lastErr = errors.New("no download source is reachable")
-	}
-	return WANDownloadResult{}, lastErr
+// wanDownloadTarget is one mirror that answered the probe, with the offset the
+// run should start reading from.
+type wanDownloadTarget struct {
+	src       config.SpeedTestSource
+	size      int64
+	base      int64
+	client    *http.Client
+	transport *http.Transport
 }
 
-func measureWANDownloadSource(ctx context.Context, src config.SpeedTestSource, meter *TrafficMeter, output *json.Encoder) (WANDownloadResult, error) {
-	dialer := &net.Dialer{Timeout: 6 * time.Second, KeepAlive: 30 * time.Second}
-	transport := &http.Transport{
-		DialContext:         meter.wrap(dialer.DialContext),
-		DisableKeepAlives:   true,
-		TLSHandshakeTimeout: 6 * time.Second,
-	}
-	defer transport.CloseIdleConnections()
-	client := &http.Client{Transport: transport}
-
-	size, err := probeWANDownloadSize(ctx, client, src)
+// MeasureWANDownload probes every configured mirror in parallel and then pulls
+// from all reachable ones at the same time, so a per-server cap cannot mask a
+// gigabit line.
+func MeasureWANDownload(ctx context.Context, site config.SpeedTestConfig, meter *TrafficMeter, output *json.Encoder) (WANDownloadResult, error) {
+	sources := wanDownloadSources(site)
+	targets, down, err := probeWANDownloadSources(ctx, sources, meter)
 	if err != nil {
 		return WANDownloadResult{}, err
 	}
-	base := int64(0)
-	if size > 0 {
-		base = size * wanDownloadStartPC / 100
+	if len(down) > 0 {
+		_ = output.Encode(WANEvent{Phase: "retry", Message: fmt.Sprintf("镜像 %s 不可用，本次只从 %d 个源拉取", strings.Join(down, "、"), len(targets))})
 	}
+	defer func() {
+		for _, t := range targets {
+			t.transport.CloseIdleConnections()
+		}
+	}()
+	return measureWANDownloadSources(ctx, targets, meter, output)
+}
+
+// probeWANDownloadSources asks each mirror for its size in parallel. The second
+// return value lists the mirrors that refused, for the progress line.
+func probeWANDownloadSources(ctx context.Context, sources []config.SpeedTestSource, meter *TrafficMeter) ([]wanDownloadTarget, []string, error) {
+	results := make([]wanDownloadTarget, len(sources))
+	ok := make([]bool, len(sources))
+	var wg sync.WaitGroup
+	for i := range sources {
+		wg.Add(1)
+		go func(i int) {
+			defer sysx.RecoverTask("wan.download_probe")
+			defer wg.Done()
+			dialer := &net.Dialer{Timeout: 6 * time.Second, KeepAlive: 30 * time.Second}
+			transport := &http.Transport{
+				DialContext:         meter.wrap(dialer.DialContext),
+				DisableKeepAlives:   true,
+				TLSHandshakeTimeout: 6 * time.Second,
+			}
+			client := &http.Client{Transport: transport}
+			size, err := probeWANDownloadSize(ctx, client, sources[i])
+			if err != nil {
+				transport.CloseIdleConnections()
+				return
+			}
+			base := int64(0)
+			if size > 0 {
+				base = size * wanDownloadStartPC / 100
+			}
+			results[i] = wanDownloadTarget{src: sources[i], size: size, base: base, client: client, transport: transport}
+			ok[i] = true
+		}(i)
+	}
+	wg.Wait()
+
+	targets := make([]wanDownloadTarget, 0, len(sources))
+	down := make([]string, 0, len(sources))
+	for i := range results {
+		if ok[i] {
+			targets = append(targets, results[i])
+			continue
+		}
+		down = append(down, sources[i].Name)
+	}
+	if len(targets) == 0 {
+		if len(down) == 0 {
+			down = []string{"全部镜像"}
+		}
+		return nil, down, fmt.Errorf("no download source is reachable: %s", strings.Join(down, ", "))
+	}
+	return targets, down, nil
+}
+
+// streamShare splits the stream budget over the reachable mirrors, front-loading
+// the remainder on the first ones, so ten streams never land on a single host.
+func streamShare(total, hosts int) []int {
+	if hosts <= 0 {
+		return nil
+	}
+	out := make([]int, hosts)
+	for i := 0; i < total; i++ {
+		out[i%hosts]++
+	}
+	return out
+}
+
+func measureWANDownloadSources(ctx context.Context, targets []wanDownloadTarget, meter *TrafficMeter, output *json.Encoder) (WANDownloadResult, error) {
+	if len(targets) == 0 {
+		return WANDownloadResult{}, fmt.Errorf("no download source is reachable")
+	}
+	names := make([]string, len(targets))
+	for i, t := range targets {
+		names[i] = t.src.Name
+	}
+	label := strings.Join(names, " + ")
+
+	share := streamShare(wanDownloadStreams, len(targets))
 
 	streamCtx, stopStreams := context.WithCancel(ctx)
 	defer stopStreams()
@@ -162,28 +222,32 @@ func measureWANDownloadSource(ctx context.Context, src config.SpeedTestSource, m
 
 	bodies := make([]io.ReadCloser, 0, wanDownloadStreams)
 	var firstErr error
-	for i := 0; i < wanDownloadStreams; i++ {
-		body, openErr := openWANDownload(streamCtx, client, src, streamOffset(base, size, i))
-		if openErr != nil {
-			if firstErr == nil {
-				firstErr = openErr
+	opened := 0
+	for i, target := range targets {
+		for j := 0; j < share[i]; j++ {
+			body, openErr := openWANDownload(streamCtx, target.client, target.src, streamOffsetFor(target.base, target.size, j, share[i]))
+			if openErr != nil {
+				if firstErr == nil {
+					firstErr = openErr
+				}
+				continue
 			}
-			continue
+			bodies = append(bodies, body)
+			opened++
 		}
-		bodies = append(bodies, body)
 	}
 	defer func() {
 		for _, body := range bodies {
 			body.Close()
 		}
 	}()
-	if len(bodies) == 0 {
+	if opened == 0 {
 		if firstErr == nil {
-			firstErr = fmt.Errorf("%s: no stream opened", src.Name)
+			firstErr = fmt.Errorf("%s: no stream opened", label)
 		}
 		return WANDownloadResult{}, firstErr
 	}
-	active.Store(int32(len(bodies)))
+	active.Store(int32(opened))
 
 	var wg sync.WaitGroup
 	for _, body := range bodies {
@@ -236,7 +300,7 @@ measure:
 					continue
 				}
 				if active.Load() == 0 {
-					return WANDownloadResult{}, fmt.Errorf("%s: all %d streams closed before the warmup window", src.Name, len(bodies))
+					return WANDownloadResult{}, fmt.Errorf("%s: all %d streams closed before the warmup window", label, opened)
 				}
 				continue
 			}
@@ -244,7 +308,7 @@ measure:
 			measured := total - baselineBytes
 			if elapsed >= wanDownloadMeasure {
 				if measured < 1<<20 {
-					return WANDownloadResult{}, fmt.Errorf("%s: only %d bytes inside the measurement window", src.Name, measured)
+					return WANDownloadResult{}, fmt.Errorf("%s: only %d bytes inside the measurement window", label, measured)
 				}
 				mbps = sysx.Round1(float64(measured) * 8 / 1e6 / elapsed.Seconds())
 				break measure
@@ -252,13 +316,13 @@ measure:
 			record(now, total, false)
 			if active.Load() == 0 {
 				if measured < 1<<20 {
-					return WANDownloadResult{}, fmt.Errorf("%s: all streams closed with %d bytes read", src.Name, measured)
+					return WANDownloadResult{}, fmt.Errorf("%s: all streams closed with %d bytes read", label, measured)
 				}
 				mbps = sysx.Round1(float64(measured) * 8 / 1e6 / elapsed.Seconds())
 				break measure
 			}
 			if now.UnixNano()-lastMoveNano.Load() > int64(wanDownloadStall) {
-				return WANDownloadResult{}, fmt.Errorf("%s: transfer stalled", src.Name)
+				return WANDownloadResult{}, fmt.Errorf("%s: transfer stalled", label)
 			}
 		}
 	}
@@ -269,26 +333,32 @@ measure:
 		Ms:   time.Since(started).Milliseconds(),
 		Mbps: mbps,
 	}})
-	return WANDownloadResult{Mbps: mbps, Source: src.Name}, nil
+	return WANDownloadResult{Mbps: mbps, Source: label}, nil
 }
 
-// streamOffset gives stream i its own slice of the image so the connections do
+// streamOffset gives one stream its own slice of the image so the connections do
 // not fight over the same bytes. Mirrors that ignore Range, or an image too
 // small to split, let every stream start from the same offset: the bytes are
 // still real traffic and the combined rate is what the line carried.
-func streamOffset(base, size int64, index int) int64 {
-	if size <= 0 {
+func streamOffsetFor(base, size int64, index, total int) int64 {
+	if size <= 0 || total <= 0 {
 		return 0
 	}
 	remaining := size - base
-	if remaining < wanDownloadChunkMin*int64(wanDownloadStreams) {
+	if remaining < wanDownloadChunkMin*int64(total) {
 		return base
 	}
-	offset := base + int64(index)*(remaining/wanDownloadStreams)
+	offset := base + int64(index)*(remaining/int64(total))
 	if offset >= size {
 		return base
 	}
 	return offset
+}
+
+// streamOffset is the single-host form used when the whole budget lands on one
+// mirror.
+func streamOffset(base, size int64, index int) int64 {
+	return streamOffsetFor(base, size, index, wanDownloadStreams)
 }
 
 // probeWANDownloadSize asks for one byte so the start offset can land in the

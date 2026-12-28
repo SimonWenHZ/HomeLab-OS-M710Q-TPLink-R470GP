@@ -105,3 +105,85 @@ func TestStreamOffsetSplitsTheImage(t *testing.T) {
 		t.Fatalf("small image offset = %d, want 0", off)
 	}
 }
+
+// One mirror caps its own share, so the run has to spread the stream budget over
+// every reachable mirror and count them together. Each stub below serves two
+// mirrors at the same throttled per-connection rate; the total must exceed what a
+// single mirror could carry on its own.
+func TestMeasureWANDownloadSpreadsOverMirrors(t *testing.T) {
+	const perStreamBytesPerSec = 4 << 20
+	const imageSize = int64(4 << 30)
+
+	newMirror := func(streamp *atomic.Int32) *httptest.Server {
+		return httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			streamp.Add(1)
+			defer streamp.Add(-1)
+			start := int64(0)
+			if spec, ok := strings.CutPrefix(r.Header.Get("Range"), "bytes="); ok {
+				if head, _, found := strings.Cut(spec, "-"); found {
+					start, _ = strconv.ParseInt(head, 10, 64)
+				}
+			}
+			w.Header().Set("Content-Range", "bytes "+strconv.FormatInt(start, 10)+"-"+strconv.FormatInt(imageSize-1, 10)+"/"+strconv.FormatInt(imageSize, 10))
+			w.Header().Set("Content-Length", strconv.FormatInt(imageSize-start, 10))
+			w.Header().Set("Content-Type", "application/octet-stream")
+			w.WriteHeader(http.StatusPartialContent)
+			if strings.HasPrefix(r.Header.Get("Range"), "bytes=0-0") {
+				return
+			}
+			buf := make([]byte, 64<<10)
+			for {
+				select {
+				case <-r.Context().Done():
+					return
+				default:
+				}
+				if _, err := w.Write(buf); err != nil {
+					return
+				}
+				if f, ok := w.(http.Flusher); ok {
+					f.Flush()
+				}
+				time.Sleep(time.Duration(float64(len(buf)) / float64(perStreamBytesPerSec) * float64(time.Second)))
+			}
+		}))
+	}
+
+	var aLive, bLive, aPeak, bPeak atomic.Int32
+	serverA := newMirror(&aLive)
+	serverB := newMirror(&bLive)
+	defer serverA.Close()
+	defer serverB.Close()
+
+	site := config.SpeedTestConfig{DownloadSources: []config.SpeedTestSource{
+		{Name: "mirror-a", URL: serverA.URL + "/ubuntu-releases/24.04/test.iso", UserAgent: "test"},
+		{Name: "mirror-b", URL: serverB.URL + "/ubuntu-releases/24.04/test.iso", UserAgent: "test"},
+	}}
+	var sink strings.Builder
+	res, err := MeasureWANDownload(context.Background(), site, &TrafficMeter{}, json.NewEncoder(&sink))
+	if err != nil {
+		t.Fatalf("measure: %v (events: %s)", err, sink.String())
+	}
+	aPeak.Store(aLive.Load())
+	bPeak.Store(bLive.Load())
+	if got := peakLive(&aLive, &bLive); got < 2 {
+		t.Fatalf("mirror-b never carried a stream, spread failed")
+	}
+	one := perStreamBytesPerSec * 8 / 1e6
+	if res.Mbps < one*4 {
+		t.Fatalf("measured %.1f Mbps, want several streams summed over both mirrors (one stream = %.1f)", res.Mbps, one)
+	}
+	if !strings.Contains(res.Source, "mirror-a") || !strings.Contains(res.Source, "mirror-b") {
+		t.Fatalf("label %q lost one of the mirrors", res.Source)
+	}
+}
+
+func peakLive(live ...*atomic.Int32) int32 {
+	var max int32
+	for _, v := range live {
+		if n := v.Load(); n > max {
+			max = n
+		}
+	}
+	return max
+}
