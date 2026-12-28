@@ -34,9 +34,9 @@ const (
 	wanDownloadBudget  = 22 * time.Second
 	wanDownloadStall   = 3 * time.Second
 	// wanDownloadStreams is the number of parallel TCP connections opened at
-	// once. Five is the floor the console asks for; more than that only adds
-	// handshakes against mirrors that already cap per-connection rate.
-	wanDownloadStreams = 5
+	// once. Ten is the count the console asks for on this box; more than that
+	// only adds handshakes against mirrors that already cap per-connection rate.
+	wanDownloadStreams = 10
 	// wanDownloadStartPC reads from this percentage into the image so the run
 	// never starts against a cached head or a partially warm CDN edge.
 	wanDownloadStartPC = 35
