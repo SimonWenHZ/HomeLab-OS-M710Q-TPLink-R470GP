@@ -1,0 +1,9 @@
+# 部署脚本必须 LF：OpenWrt 的 busybox sh 遇到 CRLF 会直接报语法错误
+* text=auto
+*.sh   text eol=lf
+*.init text eol=lf
+*.json text eol=lf
+*.go   text eol=lf
+*.ts   text eol=lf
+*.tsx  text eol=lf
+*.mjs  text eol=lf
