@@ -51,13 +51,18 @@ const (
 const wanDownloadISO = "/ubuntu-releases/24.04/ubuntu-24.04.5-live-server-amd64.iso"
 
 // defaultWANDownloadSources is used when site.json does not define its own list.
-// Both mirrors were benchmarked from this line: BFSU carries the highest
-// per-connection share, TUNA is the steady backup. Huawei (HTTP 418 to any
-// non-browser client) and USTC (HTTP 403) are deliberately absent - they fail
-// outright and would only shorten the stream count.
+// All four mirrors were benchmarked from this line and are ordered by the
+// per-connection share they gave: XJTU (286 Mbps single stream), BFSU (212),
+// HUST (173), TUNA (97). The order also decides who gets the leftover streams
+// when ten does not divide evenly. Huawei (HTTP 418 to any non-browser client),
+// USTC (HTTP 403), NJU (redirect loop), JLU/SDU/SJTUG (no plain 206) and 163
+// (under 4 Mbps) are deliberately absent - they either fail outright or would
+// only drag the total down.
 func defaultWANDownloadSources() []config.SpeedTestSource {
 	return []config.SpeedTestSource{
+		{Name: "XJTU", URL: "https://mirrors.xjtu.edu.cn" + wanDownloadISO, UserAgent: wanDownloadUA},
 		{Name: "BFSU", URL: "https://mirrors.bfsu.edu.cn" + wanDownloadISO, UserAgent: wanDownloadUA},
+		{Name: "HUST", URL: "https://mirrors.hust.edu.cn" + wanDownloadISO, UserAgent: wanDownloadUA},
 		{Name: "Tsinghua TUNA", URL: "https://mirrors.tuna.tsinghua.edu.cn" + wanDownloadISO, UserAgent: wanDownloadUA},
 	}
 }
