@@ -69,6 +69,91 @@ func defaultDataDir() string {
 	return routerDataDir
 }
 
+// volatileMount reports the filesystem type backing abs when it is a RAM-backed
+// mount (OpenWrt maps /var -> /tmp, and /tmp is tmpfs). A data directory there
+// survives only until reboot, so the agent refuses it instead of silently
+// losing history. Reads /proc/mounts so the check stays portable and compiles on
+// every GOOS; it simply no-ops where /proc/mounts is absent.
+func volatileMount(abs string) (string, bool) {
+	b, err := os.ReadFile("/proc/mounts")
+	if err != nil {
+		return "", false
+	}
+	bestMount, bestFS := "", ""
+	for _, line := range strings.Split(string(b), "\n") {
+		f := strings.Fields(line)
+		if len(f) < 3 {
+			continue
+		}
+		mp, fs := f[1], f[2]
+		prefix := strings.TrimSuffix(mp, "/") + "/"
+		if abs != mp && !strings.HasPrefix(abs, prefix) {
+			continue
+		}
+		if len(mp) >= len(bestMount) {
+			bestMount, bestFS = mp, fs
+		}
+	}
+	switch bestFS {
+	case "tmpfs", "ramfs", "devtmpfs":
+		return bestMount + " (" + bestFS + ")", true
+	}
+	return bestMount + " (" + bestFS + ")", false
+}
+
+// verifyDataDir refuses to start on a data directory that cannot be trusted:
+// missing, not a directory, unwritable, RAM-backed, or empty without an init
+// marker (which is what a failed persistent-partition mount looks like).
+// The agent never creates the directory: creating it on a stale tmpfs mount
+// would fork history into a throwaway database.
+func verifyDataDir(dir string) error {
+	dir = strings.TrimSpace(dir)
+	if dir == "" {
+		return fmt.Errorf("data directory is not configured")
+	}
+	abs, err := filepath.Abs(dir)
+	if err != nil {
+		return fmt.Errorf("resolve data directory %q: %w", dir, err)
+	}
+	info, err := os.Stat(abs)
+	if err != nil {
+		if os.IsNotExist(err) {
+			return fmt.Errorf("data directory %s does not exist; create it first (the persistent partition may not be mounted)", abs)
+		}
+		return fmt.Errorf("data directory %s is not accessible: %w", abs, err)
+	}
+	if !info.IsDir() {
+		return fmt.Errorf("data directory %s is not a directory", abs)
+	}
+	if mount, volatile := volatileMount(abs); volatile && os.Getenv("HOMELAB_ALLOW_VOLATILE_DATA") != "1" {
+		return fmt.Errorf("data directory %s lives on %s, which is lost on reboot; pick a persistent partition or set HOMELAB_ALLOW_VOLATILE_DATA=1", abs, mount)
+	}
+	probe := filepath.Join(abs, ".hl-write-probe")
+	f, err := os.OpenFile(probe, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o600)
+	if err != nil {
+		return fmt.Errorf("data directory %s is not writable: %w", abs, err)
+	}
+	_ = f.Close()
+	_ = os.Remove(probe)
+	if _, err := os.Stat(filepath.Join(abs, ".homelab-initialized")); os.IsNotExist(err) {
+		if entries, err := os.ReadDir(abs); err == nil {
+			meaningful := 0
+			for _, e := range entries {
+				if !strings.HasPrefix(e.Name(), ".") {
+					meaningful++
+				}
+			}
+			if meaningful == 0 {
+				return fmt.Errorf("data directory %s is empty and has no .homelab-initialized marker; the persistent partition may not be mounted, refusing to start a fresh database there", abs)
+			}
+		}
+	}
+	// Record that this directory is a real, vetted data home, so a later start
+	// that finds it empty can tell "fresh install" from "mount went missing".
+	_ = os.WriteFile(filepath.Join(abs, ".homelab-initialized"), []byte(time.Now().Format(time.RFC3339)+"\n"), 0o600)
+	return nil
+}
+
 func defaultStaticDir(dataDir string) string {
 	if v := strings.TrimSpace(os.Getenv("HOMELAB_STATIC_DIR")); v != "" {
 		return v
@@ -205,6 +290,9 @@ func main() {
 	flag.StringVar(&cfg.TLSKeyFile, "tls-key", "", "TLS private key file (PEM)")
 	flag.Parse()
 
+	if err := verifyDataDir(cfg.DataDir); err != nil {
+		log.Fatalf("data directory check: %v", err)
+	}
 	if err := prepareRouter(cfg); err != nil {
 		log.Fatalf("router resource protection: %v", err)
 	}

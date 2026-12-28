@@ -290,7 +290,7 @@ function ClientGovernanceSection({
             onClick={onOpenTimeline}
             className="flex min-h-[48px] w-full items-center justify-between px-4 py-2.5 text-[length:var(--u5-fs-md)] font-medium text-[var(--u5-blue)] active:bg-[var(--u5-hover)]"
           >
-            <span>{tr("查看 90 天日志")}</span>
+            <span>{tr("查看 7 天日志")}</span>
             <ChevronRight size={15} />
           </button>
         </section>
@@ -343,7 +343,7 @@ function ClientGovernanceSection({
                 onClick={onOpenTimeline}
                 className="min-h-9 text-[length:var(--u5-fs-sm)] font-medium text-[var(--u5-blue)] hover:underline"
               >
-                {tr("查看 90 天日志 →")}
+                {tr("查看 7 天日志 →")}
               </button>
             </div>
           </div>

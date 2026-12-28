@@ -97,13 +97,13 @@ export function ClientEventLogSection({
       ) : filteredEvents.length === 0 ? (
         <div className="u5-m-card px-4 py-12 text-center text-[length:var(--u5-fs-base)] text-[var(--u5-ink-3)] md:border md:border-[var(--u5-hairline)] md:shadow-none">
           <div>{tr("近 {0} 无事件", effectiveWindow)}</div>
-          {effectiveWindow !== "90d" && (
+          {effectiveWindow === "24h" && (
             <button
               type="button"
-              onClick={() => onEventWindowChange(effectiveWindow === "24h" ? "7d" : "90d")}
+              onClick={() => onEventWindowChange("7d")}
               className="mt-2 text-[length:var(--u5-fs-sm)] font-medium text-[var(--u5-blue)] hover:underline"
             >
-              {tr("查看近 {0} →", effectiveWindow === "24h" ? tr("7 天") : tr("90 天"))}
+              {tr("查看近 {0} →", tr("7 天"))}
             </button>
           )}
         </div>

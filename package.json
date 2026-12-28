@@ -9,7 +9,7 @@
     "test:backend": "bash scripts/check-backend.sh",
     "lint": "eslint src demo",
     "dev": "vite --host 0.0.0.0 --port 4180",
-    "build": "tsc --noEmit && vite build",
+    "build": "tsc --noEmit && vite build && node scripts/stamp-entry.mjs",
     "preview": "vite preview --host 0.0.0.0 --port 4180",
     "demo": "vite -c demo/vite.config.ts --host 0.0.0.0 --port 4190",
     "demo:build": "tsc --noEmit -p demo && vite build -c demo/vite.config.ts"

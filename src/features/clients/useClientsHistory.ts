@@ -22,13 +22,12 @@ const WINDOW_SECONDS: Record<AuditWindow, number> = {
   "90d": 90 * 24 * 3600,
 };
 
+// Retention is 7 days, so 30d/90d windows are gone from the picker (nothing to show).
 export const CLIENT_WINDOW_OPTIONS: Array<{ id: AuditWindow; label: string }> = [
   { id: "1h", label: "1h" },
   { id: "6h", label: "6h" },
   { id: "24h", label: "24h" },
   { id: "7d", label: "7d" },
-  { id: "30d", label: "30d" },
-  { id: "90d", label: "90d" },
 ];
 
 export function formatBandLabel(client: ClientDevice): string {

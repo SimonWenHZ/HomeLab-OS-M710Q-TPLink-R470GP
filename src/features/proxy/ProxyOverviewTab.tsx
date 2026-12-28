@@ -43,7 +43,8 @@ import {
 import { latencyTextClass } from "../../lib/signalTone";
 import { TargetLabel } from "./ProxyFlowsTab";
 
-type AnalyticsWin = Extract<TrafficAnalyticsWindow, "24h" | "7d" | "30d" | "90d">;
+// Retention is 7 days, so the proxy analytics picker stops at 7d.
+type AnalyticsWin = Extract<TrafficAnalyticsWindow, "24h" | "7d">;
 type RankTab = "domains" | "rules" | "proxies" | "clients";
 
 function ProxyCategoryIcon({ id, label }: { id: string; label: string }) {
@@ -504,8 +505,6 @@ function ProxyOverviewMobile({
         options={[
           { id: "24h", label: "24H" },
           { id: "7d", label: tr("7 天") },
-          { id: "30d", label: tr("30 天") },
-          { id: "90d", label: tr("90 天") },
         ]}
       />
       <div aria-busy={refreshing} className="u5-swap grid grid-cols-2 gap-2">
@@ -815,8 +814,6 @@ export function ProxyOverviewTab({
       options={[
         { id: "24h", label: "24H" },
         { id: "7d", label: tr("7 天") },
-        { id: "30d", label: tr("30 天") },
-        { id: "90d", label: tr("90 天") },
       ]}
     />
   );

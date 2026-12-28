@@ -174,7 +174,9 @@ var metricsMigrations = []migration{
 				udp_conns INTEGER NOT NULL DEFAULT 0,
 				PRIMARY KEY (granularity, ts, client_key)
 			) WITHOUT ROWID`,
-			`CREATE INDEX IF NOT EXISTS idx_cts_client ON client_traffic_series(client_key, granularity, ts)`,
+			// No secondary index on client_key: every query filters on (granularity, ts)
+			// only and aggregates per client/domain in Go memory (hydrate.go byHour /
+			// clientDom / clientPrx). idx_cts_client cost ~4 B/row of disk for nothing.
 
 			// 7. Normalized Traffic Flow Fact Table (standard rowid table so secondary indexes stay small).
 			// Minute rows retained 24h; hourly rows strictly capped at Top-50 domains per (hour, client_key)
@@ -195,8 +197,10 @@ var metricsMigrations = []migration{
 				conns INTEGER NOT NULL DEFAULT 0,
 				UNIQUE (granularity, ts, client_key, domain, proxy)
 			)`,
-			`CREATE INDEX IF NOT EXISTS idx_tfa_client ON traffic_flow_agg(granularity, client_key, ts)`,
-			`CREATE INDEX IF NOT EXISTS idx_tfa_domain ON traffic_flow_agg(granularity, domain, ts)`,
+			// No idx_tfa_client / idx_tfa_domain: those two indexes were 5.8-6.1 MB each
+			// on a 48h DB and no SQL statement filters or sorts by client_key or domain.
+			// Reads always go through the UNIQUE (granularity, ts, ...) autoindex above;
+			// per-client and per-domain breakdowns are computed in Go (hydrate.go).
 
 			// 8. Destination Country Traffic Aggregation (keyed by original dst IP geo, per AGENTS.md)
 			`CREATE TABLE IF NOT EXISTS dst_country_agg (

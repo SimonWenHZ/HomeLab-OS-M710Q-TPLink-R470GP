@@ -61,8 +61,12 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Immutable hashed Vite bundles & static brand icons: cache-first
-  if (url.pathname.startsWith("/assets/") || SHELL_ASSETS.includes(url.pathname)) {
+  // Static shell assets (icons, manifest) only: cache-first.
+  // /assets/* is deliberately NOT handled here. Those files keep fixed names and
+  // are served immutable by the agent, with the version in ?v=<stamp>; the HTTP
+  // cache already covers them, and caching them again would pin one copy per
+  // release under a cache name that never changes.
+  if (SHELL_ASSETS.includes(url.pathname)) {
     event.respondWith(
       caches.match(request).then((cached) => {
         if (cached) return cached;

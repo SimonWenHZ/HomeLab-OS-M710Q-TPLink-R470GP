@@ -1,21 +1,22 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
-import { fixedAssetNames } from "./scripts/fixed-names-plugin";
 
 export default defineConfig({
-  plugins: [react(), tailwindcss(), fixedAssetNames()],
+  plugins: [react(), tailwindcss()],
   build: {
     rollupOptions: {
       output: {
-        // The entry keeps a stable, human-readable name so the live build is always
-        // /assets/index.js; per-chunk hashes stay on the lazy chunks only.
-        entryFileNames: "assets/[name]-[hash].js",
-        chunkFileNames: "assets/[name]-[hash].js",
-        // Cache the stable framework independently from frequent console releases.
-        manualChunks(id) {
-          if (/\/node_modules\/(react|react-dom|scheduler)\//.test(id)) return "react-runtime";
-        },
+        // Project rule: every emitted file keeps a fixed name — no hash, no date,
+        // no suffix. The app ships as exactly assets/index.js + assets/index.css:
+        // deploys are a plain directory swap, the cache rule is one line, and
+        // dist.old rollback covers 100% of the frontend.
+        // Cache busting rides on ?v=<build stamp> (scripts/stamp-entry.mjs), since
+        // the server serves /assets/* as max-age=31536000, immutable.
+        inlineDynamicImports: true,
+        entryFileNames: "assets/[name].js",
+        chunkFileNames: "assets/[name].js",
+        assetFileNames: "assets/[name][extname]",
       },
     },
   },

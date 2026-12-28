@@ -20,7 +20,10 @@ const (
 	ConfigDBFilename  = "homelab-config.db"
 	MetricsDBFilename = "homelab-metrics.db"
 
-	RetentionDays     = 90
+	// RetentionDays is the hourly/metrics retention window. Minutes are always
+	// kept only for the rolling last 24h (see maintenance.go cutoffs). 7 days keeps
+	// the metrics DB around 30-40 MiB steady state instead of ~140 MiB at 90 days.
+	RetentionDays     = 7
 	GranularityMinute = 60
 	GranularityHour   = 3600
 
