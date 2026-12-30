@@ -484,7 +484,7 @@ export function SettingsSectionBody({
               </a>
             </div>
             <div className="mt-0.5 text-[length:var(--u5-fs-sm)] text-[var(--u5-ink-3)]">
-              {tr("按这台机器改过：M710Q 机箱与面板、TP-Link R470GP-AC 的 Wi-Fi 采集")}
+              {tr("按这台机器改过：M93p 机箱与面板、TP-Link R470GP-AC 的 Wi-Fi 采集")}
             </div>
           </div>
           <button

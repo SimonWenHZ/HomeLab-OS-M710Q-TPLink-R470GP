@@ -27,7 +27,7 @@ It works on phones and desktops, in English and Chinese, light and dark.
 
 | Role | Device | What it does |
 | --- | --- | --- |
-| Gateway | Lenovo ThinkCentre M710Q, i5-4590T, 4 GB RAM, 120 GB Samsung SSD, two gigabit ports (I217-LM + I210), iStoreOS | PPPoE, routing, DHCP, DNS, proxy, storage. The console runs here too |
+| Gateway | Lenovo ThinkCentre M93p, i5-4590T, 4 GB RAM, 120 GB Samsung SSD, two gigabit ports (I217-LM + I210), iStoreOS | PPPoE, routing, DHCP, DNS, proxy, storage. The console runs here too |
 | AC controller | One TP-Link TL-R470GP-AC 4.0, stock firmware, in the utility box | Manages the EasyMesh panel APs and serves the station table plus per-AP radio data |
 | Wireless APs | Six TP-Link TL-XAP3000GI-PoE EasyMesh panel APs, stock firmware | All on wired backhaul under the AC, Wi-Fi only |
 
@@ -59,7 +59,7 @@ The gateway does not flash the APs, does not unlock SSH and does not need `opens
 
 | | |
 | --- | --- |
-| Architecture | x86-64 only. The chassis pictures show the M710Q above: six USB 3.0 ports and two DisplayPorts on the front |
+| Architecture | x86-64 only. The chassis pictures show the M93p above: power button, two USB 3.0 ports (numbered 1 and 2) and the audio sockets on the front, two DisplayPorts and six USB 3.0 ports on the back |
 | System | OpenWrt with fw4 (nftables) and cgroup v2, and `curl` installed |
 | Network | WAN is PPPoE on `eth0` (`pppoe-wan`), LAN is `br-lan` (`eth1`) |
 | Time zone | Daily totals and schedules use UTC+8 |
@@ -73,7 +73,7 @@ Pages of missing optional parts stay empty. The rest works as usual.
 Paste this into a coding agent that can run commands on your computer:
 
 ```text
-Install HomeLab OS on my router: https://github.com/SimonWenHZ/HomeLab-OS-M710Q-TPLink-R470GP
+Install HomeLab OS on my router: https://github.com/SimonWenHZ/HomeLab-OS-M93P-TPLink-R470GP
 
 1. Download the project and read README.en.md, docs/INSTALL.en.md, SECURITY.md and agent/SITE_CONFIG.md.
 2. Ask me for the router's address and connect over SSH. Look, but change nothing yet: find out the model, CPU architecture, system version, network ports, WAN and LAN, disks, Docker, proxy and wireless APs / AC. If the wireless side is a TP-Link AC controller, use provider "tplinkr"; if it is a consumer EasyMesh router, use "tplink". Ask for the web UI password and put it in `apNodes` in site.json. The login is read-only and changes no AP setting; without the password, skip Wi-Fi data.

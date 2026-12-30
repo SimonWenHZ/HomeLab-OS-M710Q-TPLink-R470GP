@@ -243,7 +243,7 @@ export function HardwareGlyph({
   chassis?: ChassisSpec;
   size?: "xs" | "sm" | "md" | "lg";
 }) {
-  // The gateway is this M710Q, so every place that draws it falls back to the real
+  // The gateway is this M93p, so every place that draws it falls back to the real
   // enclosure and its ports; an explicit spec still wins when a caller has one.
   const liveChassis = useTelemetrySlice((s: TelemetryState) => s.snap.router.chassis);
   const livePorts = useTelemetrySlice((s: TelemetryState) => s.snap.ports);

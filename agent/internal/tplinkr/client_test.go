@@ -11,7 +11,7 @@ import (
 
 // encodeLoginPassword must reproduce the value the device's own JS produces.
 // The expected string was taken off the AC's su.js for the password used in the
-// M710Q deployment, so this pins the Go port to the firmware, not to itself.
+// M93p deployment, so this pins the Go port to the firmware, not to itself.
 func TestEncodeLoginPassword(t *testing.T) {
 	if got := encodeLoginPassword("DemoPass123"); got != "t7QgqKrv3A0fbwK" {
 		t.Fatalf("encodeLoginPassword = %q, want %q", got, "t7QgqKrv3A0fbwK")

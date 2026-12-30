@@ -8,10 +8,10 @@ import { HDMI_H, HDMI_PATHS, HDMI_W } from "./hdmiWordmark";
 // Two densities ship: a 3680 px plate for desktop, and a 1024 px one for phones. A phone
 // layers this face at 3x DPR inside a 3D transform, and the full plate alone is ~10 MB of
 // decoded texture — enough to get the tab killed while it re-rasterises during a drag.
-import frontPlateArt from "../assets/m710q-front-plate.png";
-import rearPlateArt from "../assets/m710q-rear-plate.png";
-import frontPlateArtSmall from "../assets/m710q-front-plate-sm.png";
-import rearPlateArtSmall from "../assets/m710q-rear-plate-sm.png";
+import frontPlateArt from "../assets/m93p-front-plate.png";
+import rearPlateArt from "../assets/m93p-rear-plate.png";
+import frontPlateArtSmall from "../assets/m93p-front-plate-sm.png";
+import rearPlateArtSmall from "../assets/m93p-rear-plate-sm.png";
 
 // Resolved once: the plate density never needs to follow a resize, and a media query here
 // keeps the heavy plate out of the phone bundle's decode path entirely.
@@ -465,6 +465,8 @@ type PanelProps = {
   ports: EthernetPort[];
   io?: HardwareIOTelemetry;
   online: boolean;
+  /** 磁盘正在读写：ThinkCentre 标志上的红点（硬盘指示灯）跟着闪。 */
+  diskBusy?: boolean;
   still?: boolean;
   artPrefix?: string;
 };
@@ -484,12 +486,12 @@ export function SpecPortIcon({ p, ports = [], io, online }: {
 }
 
 
-// Rear panel of the M710q, measured off the product photo (1599 x 494 px, 8.665 px/mm
+// Rear panel of the M93p, measured off the product photo (1599 x 494 px, 8.665 px/mm
 // across, 8.46 px/mm down). Left to right: two rows of vent bars, the yellow Lenovo
 // square socket, two DisplayPorts, four USB 3.0 ports printed 6..3 right to left, the pair
 // of DB9 serial ports on the upper row, the RJ45 with its two lamps, and the headphone
 // jack at the far right.
-const REAR_M710Q = {
+const REAR_M93P = {
   grille: {
     xs: [11.89, 13.04, 14.2, 15.35, 16.39, 16.85, 17.31, 18.58, 19.73, 20.89, 21.93, 23.08, 23.77, 25.27,
       26.31, 27.47, 28.51, 29.66, 30.35, 31.28, 32.31, 33.47, 34.62, 35.66, 36.81, 37.85, 39.01, 40.05,
@@ -517,15 +519,16 @@ const REAR_M710Q = {
 
 const rearInk = "#c3c9d0";
 
-// The front of this box, as signed off on the product photo: power button, drive lamp,
-// microphone and headphone sockets, then the two USB 3 ports. The port row in site.json
-// still lists a single audio socket parked out on the mesh, which the drawing ignores.
-export const M710Q_FRONT_PORTS: ChassisPort[] = [
-  { id: "Power", kind: "power", x: 16, y: 17.2 },
-  { id: "MIC", kind: "jack", x: 38.5, y: 17.2, label: "MIC" },
-  { id: "JACK", kind: "jack", x: 50.5, y: 17.2 },
-  { id: "USB1", kind: "usb3", x: 64, y: 17.2 },
-  { id: "USB2", kind: "usb3", x: 82, y: 17.2 },
+// The front of this box, as signed off on the product photo: power button, the two USB 3
+// ports numbered 1 and 2, and the microphone and headphone sockets between them. The port
+// row in site.json still lists a single audio socket parked out on the mesh, which the
+// drawing ignores. Coordinates are millimetres off the product photo (5.106 px/mm).
+export const M93P_FRONT_PORTS: ChassisPort[] = [
+  { id: "Power", kind: "power", x: 12.95, y: 21.0 },
+  { id: "USB1", kind: "usb3", x: 42.9, y: 21.35 },
+  { id: "MIC", kind: "jack", x: 57.5, y: 22.0, label: "MIC" },
+  { id: "JACK", kind: "jack", x: 70.5, y: 22.0 },
+  { id: "USB2", kind: "usb3", x: 85.75, y: 21.5 },
 ];
 
 // What this box really carries on its back, read off the unit (I217-LM onboard NIC, I210
@@ -534,7 +537,7 @@ export const M710Q_FRONT_PORTS: ChassisPort[] = [
 // square power jack, two video sockets, four USB 3 ports and the onboard RJ45. The panel
 // layer draws all of it, and the hit targets come from this list rather than the stale
 // port row in site.json.
-export const M710Q_REAR_PORTS = [
+export const M93P_REAR_PORTS = [
   { id: "DC", x: 22.75, y: 24.55, w: 11.1, h: 4.9, label: "DC" },
   { id: "DP1", x: 42.95, y: 24.3, w: 16.4, h: 5.8, label: "DP" },
   { id: "DP2", x: 83.9, y: 24.3, w: 16.4, h: 5.8, label: "" },
@@ -550,7 +553,7 @@ export const M710Q_REAR_PORTS = [
 // power plug seated in its socket, and the two network leads (added LAN card on the upper
 // row, onboard WAN below). site.json still lists the reference box's old port row, so the
 // 3D shell hangs its cords off these positions instead of off that list.
-export const M710Q_LEADS: ChassisPort[] = [
+export const M93P_LEADS: ChassisPort[] = [
   { id: "DC-20V", kind: "dc-square", x: 22.75, y: 24.55, label: "DC" },
   { id: "ETH1", kind: "rj45", x: 148.3, y: 7.9, label: "LAN" },
   { id: "ETH0", kind: "rj45", x: 154.8, y: 23.5, label: "WAN" },
@@ -606,7 +609,7 @@ export function RearLan({ x, y, w, h, online, still }: { x: number; y: number; w
 
 function LenovoRearPlate({ online, still }: { online: boolean; still?: boolean }) {
   const uid = useId().replace(/:/g, "");
-  const R = REAR_M710Q;
+  const R = REAR_M93P;
   const bars: ReactNode[] = [];
   for (const [y0, y1] of R.grille.rows) {
     for (const x of R.grille.xs) {
@@ -720,11 +723,11 @@ function LenovoRearPlate({ online, still }: { online: boolean; still?: boolean }
   );
 }
 
-export function SpecPanel({ spec, front, ports, io, online, still, artPrefix }: PanelProps) {
+export function SpecPanel({ spec, front, ports, io, online, diskBusy, still, artPrefix }: PanelProps) {
   // The front of this box carries no audio sockets, so the jack the config lists there is
   // dropped from the drawing and from the hit targets instead of being painted onto the mesh.
   const lenovoFace = isLenovoFace(spec);
-  const list = front ? (lenovoFace ? M710Q_FRONT_PORTS : spec.front) : spec.rear;
+  const list = front ? (lenovoFace ? M93P_FRONT_PORTS : spec.front) : spec.rear;
   const uid = useId().replace(/:/g, "");
   // The end plate is the case outline seen head-on: a rectangle whose four corners carry
   // the same small radius as the plan. It is clipped, not inset, so the quarter-cylinder
@@ -763,7 +766,16 @@ export function SpecPanel({ spec, front, ports, io, online, still, artPrefix }: 
           <g opacity={0}>
             <LenovoFrontPlate spec={spec} hasHdd={spec.front.some((p) => p.kind === "hdd")} online={online} still={still} />
           </g>
-          <circle cx={16} cy={17.2} r={0.62} fill={online ? "#4dff86" : "#141618"} />
+          {/* 两颗真灯，位置取产品照实测：电源键中心 (13.17, 21.02) 通电常亮绿，
+              ThinkCentre 标志上的红点其实是硬盘指示灯 (170.61, 22.47)，磁盘读写时才点、
+              跟着闪。贴图里画的仍是熄灯／静置的样子，这里只叠加"亮"的那一层。 */}
+          {online && (
+            <circle cx={13.17} cy={21.02} r={0.655} fill="#46f07d" className="bk-power-led" />
+          )}
+          {online && diskBusy && (
+            <circle cx={170.61} cy={22.47} r={0.615} fill="#ff3a2e"
+              className={still ? "bk-hdd-glow" : "bk-hdd-glow bk-hdd"} />
+          )}
         </>
       ) : !front && isLenovoFace(spec) ? (
         <>
@@ -802,7 +814,7 @@ export function SpecPanel({ spec, front, ports, io, online, still, artPrefix }: 
         <g fill="transparent">
           {/* Hit targets track the sockets this box actually carries, at their real size and
               position, instead of a uniform box around the row in site.json. */}
-          {M710Q_REAR_PORTS.map((p) => (
+          {M93P_REAR_PORTS.map((p) => (
             <rect key={`hit-${p.id}`} x={p.x - p.w / 2 - 1.2} y={p.y - p.h / 2 - 1.2}
               width={p.w + 2.4} height={p.h + 2.4} rx={0.6}
               className={still ? undefined : "bk-hit"} data-port={still ? undefined : p.id}>

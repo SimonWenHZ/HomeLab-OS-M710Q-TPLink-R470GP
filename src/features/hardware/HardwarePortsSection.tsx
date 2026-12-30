@@ -4,6 +4,7 @@ import type { EthernetPort, FanTelemetry, NetworkSnapshot } from "../../types/ne
 import { DeviceIcon } from "../../components/DeviceIcon";
 import { HardwareGlyph } from "../../components/HardwareGlyph";
 import { N150Chassis, type Perspective } from "../../components/N150Chassis";
+import { diskBusy } from "../../components/diskActivity";
 import { FrontInspector, FrontPorts } from "../../components/N150ChassisTwin";
 import { portRoleLabel } from "../../lib/portLabel.ts";
 import {
@@ -129,6 +130,7 @@ export function HardwarePortsSection({
           io={snap.router.hardwareIo}
           chassis={snap.router.chassis}
           online={true}
+          diskBusy={diskBusy(snap.storage)}
           rpm={fan?.rpm ?? snap.router.fanRpm}
         />
       </div>

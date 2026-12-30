@@ -9,7 +9,7 @@ const connectors = {
   // whole cutout, with the mains lead leaving from its back.
   "dc-square": {length: 8, w: 64, h: 29, gauge: 10, jacket: "#1b1d20", light: "#787d84"},
   rj45:   {length: 50, w: 39, h: 24, gauge: 8, jacket: "#52677c", light: "#d7e6f1"},
-  // A 15.8 mm wide shielded socket (the M710q's, and the added card's) takes a standard
+  // A 15.8 mm wide shielded socket (the M93p's, and the added card's) takes a standard
   // 11.5 mm plug, so its insert is sized against that opening instead of the 66-unit one.
   "rj45-wide": {length: 5, w: 54, h: 28, gauge: 12, jacket: "#52677c", light: "#d7e6f1"},
   "usb-a": {length: 68, w: 60, h: 25, gauge: 10, jacket: "#162337", light: "#57677e"},

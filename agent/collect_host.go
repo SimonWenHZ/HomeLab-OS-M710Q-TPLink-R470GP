@@ -88,7 +88,7 @@ func readWanIPv4() (string, bool) {
 
 // boardModelLabel is the board name the hardware page shows. site.json may pin the
 // retail name because some BIOSes expose only the machine-type code (10AAS2M800)
-// instead of "ThinkCentre M710q", and the console should read the machine people
+// instead of "ThinkCentre M93p", and the console should read the machine people
 // recognise rather than the order code.
 func (a *Agent) boardModelLabel(detected string) string {
 	if label := strings.TrimSpace(a.siteConfig().ModelLabel); label != "" {

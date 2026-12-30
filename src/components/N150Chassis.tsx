@@ -5,7 +5,7 @@ import { FanRotor } from "./FanRotor";
 import type { ChassisPort, ChassisSpec, EthernetPort, HardwareIOTelemetry } from "../types/network";
 
 import { framePose, panelScaleY, presetPose, setShellMm, shell, useChassisOrbit, type Perspective } from "./useChassisOrbit";
-import { M710Q_LEADS, SpecLid, SpecPanel, SpecSide } from "./ChassisSpec";
+import { M93P_LEADS, SpecLid, SpecPanel, SpecSide } from "./ChassisSpec";
 export type { Perspective } from "./useChassisOrbit";
 export { N150Defs } from "./N150Defs";
 
@@ -28,13 +28,13 @@ export const rearKeys = ["DC-12V", "ETH0", "ETH1", "ETH2", "ETH3", "ETH4", "ETH5
 export const frontKeysOf = (spec?: ChassisSpec) => (spec ? spec.front.map(p => p.id) : frontKeys);
 export const rearKeysOf = (spec?: ChassisSpec) =>
   spec ? ["DC-12V", ...spec.rear.filter(p => p.kind === "rj45").map(p => p.id)] : rearKeys;
-// The M710q rear is drawn from the product photo rather than from the port list: its power
+// The M93p rear is drawn from the product photo rather than from the port list: its power
 // socket is a square Lenovo plug and the photo shows it empty, so no lead is hung off it.
 // Only the network cables come out of this face.
 const isLenovoBox = (spec?: ChassisSpec) =>
   !!spec && (/lenovo/i.test(spec.plate ?? "") || /m710/i.test(spec.model ?? ""));
 const leadSpecFor = (spec?: ChassisSpec) =>
-  spec && isLenovoBox(spec) ? { ...spec, rear: M710Q_LEADS } : spec;
+  spec && isLenovoBox(spec) ? { ...spec, rear: M93P_LEADS } : spec;
 // Socket centres in the rear panel's viewBox, shared by the artwork, lights and plugs.
 const powerJack = {x:204, y:326};
 const jackX = (index: number) => 280 + index * 92;
@@ -287,6 +287,8 @@ type PanelProps = {
   ports: EthernetPort[];
   io?: HardwareIOTelemetry;
   online: boolean;
+  /** 磁盘正在读写：前面板硬盘灯（ThinkCentre 红点）跟着闪。 */
+  diskBusy?: boolean;
   artPrefix?: string;
 };
 function Face({ front, ports, io, online, still, artPrefix }: PanelProps & { front: boolean; still?: boolean }) {
@@ -760,7 +762,7 @@ function N150InteractiveChassis({ view, rpm, manual = false, onCamera, select, c
             preserveAspectRatio="none" data-face={front ? "front" : "rear"} style={panelStyle(spec, front)}>
             {spec ? (
               <SpecPanel spec={spec} front={front} ports={props.ports} io={props.io} online={props.online}
-                  artPrefix={props.artPrefix} />
+                  diskBusy={props.diskBusy} artPrefix={props.artPrefix} />
             ) : (
               <><Bezel /><Face {...props} front={front} /></>
             )}

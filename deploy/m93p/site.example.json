@@ -1,5 +1,5 @@
 {
-  "hostName": "M710Q",
+  "hostName": "M93p",
   "routerLabel": "主路由本机",
   "gatewayIp": "192.168.2.1",
   "lanSubnet": "192.168.2.0/24",
@@ -90,7 +90,7 @@
   "escapeInterface": "pppoe-wan",
   "roomPresence": {},
   "chassis": {
-    "model": "M710q",
+    "model": "M93p",
     "plate": "Lenovo",
     "widthMm": 179,
     "depthMm": 182.9,

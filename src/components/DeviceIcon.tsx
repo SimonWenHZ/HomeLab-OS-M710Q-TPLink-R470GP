@@ -58,7 +58,7 @@ export function DeviceIcon({ kind, mac = "", ip = "", name = "", size = 22, dim 
   const routerPorts = useTelemetrySlice((s: TelemetryState) => s.snap.ports);
   const looksSwitch = /h3c|s50\d{2}|交换机/i.test(name ?? "") || ip === "192.168.2.2";
   const shown = looksSwitch ? "switch" : (known ?? namedKind(name, mac, ip));
-  // The router is this M710Q, so everywhere it is named it must show the real enclosure
+  // The router is this M93p, so everywhere it is named it must show the real enclosure
   // rather than the reference box; its ports feed the same drawing as the panels.
   const shownChassis = shown === "gateway" ? routerChassis : undefined;
   const shownPorts = shown === "gateway" ? routerPorts : undefined;

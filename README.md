@@ -27,7 +27,7 @@
 
 | 角色 | 设备 | 负责什么 |
 | --- | --- | --- |
-| 网关（软路由） | Lenovo ThinkCentre M710Q，i5-4590T，4 GB 内存，120 GB 三星 SSD，双千兆网口（I217-LM + I210），iStoreOS | 拨号、路由、DHCP、DNS、代理、存储，控制台也跑在这里 |
+| 网关（软路由） | Lenovo ThinkCentre M93p，i5-4590T，4 GB 内存，120 GB 三星 SSD，双千兆网口（I217-LM + I210），iStoreOS | 拨号、路由、DHCP、DNS、代理、存储，控制台也跑在这里 |
 | AC 控制器 | 一台 TP-Link TL-R470GP-AC 4.0，原厂固件，放在弱电箱 | 管下面几台易展面板 AP，同时给出终端表和各 AP 的射频信息 |
 | 无线 AP | 六台 TP-Link TL-XAP3000GI-PoE 易展面板 AP，原厂固件 | 全部有线回程挂在 AC 下，只负责 Wi-Fi |
 
@@ -59,7 +59,7 @@ WAN 走 `eth0` 上的 PPPoE（`pppoe-wan`），LAN 是 `eth1` 上的 `br-lan`；
 
 | | |
 | --- | --- |
-| 架构 | 只支持 x86-64。机箱图按上面那台 M710Q 绘制：前面板 6 个 USB 3.0、两个 DP |
+| 架构 | 只支持 x86-64。机箱图按上面那台 M93p 绘制：前面板电源键、两个 USB 3.0（编号 1、2）、麦克风与耳机孔，背板两个 DP 与六个 USB 3.0 |
 | 系统 | OpenWrt，fw4（nftables），cgroup v2，并装好 `curl` |
 | 网络 | WAN 为 `eth0` 上的 PPPoE（`pppoe-wan`），LAN 为 `br-lan`（`eth1`） |
 | 时区 | 每日统计和排期用北京时间 |
@@ -73,7 +73,7 @@ WAN 走 `eth0` 上的 PPPoE（`pppoe-wan`），LAN 是 `eth1` 上的 `br-lan`；
 把下面这段复制给能在你电脑上运行命令的 AI 编程助手：
 
 ```text
-帮我把 HomeLab OS 装到我的软路由上：https://github.com/SimonWenHZ/HomeLab-OS-M710Q-TPLink-R470GP
+帮我把 HomeLab OS 装到我的软路由上：https://github.com/SimonWenHZ/HomeLab-OS-M93P-TPLink-R470GP
 
 1. 下载项目，读完 README.md、docs/INSTALL.md、SECURITY.md 和 agent/SITE_CONFIG.md。
 2. 问我软路由的地址，用 SSH 登录。先只看不改：查清型号、CPU 架构、系统版本、网口、WAN 和 LAN、磁盘、Docker、代理和无线 AP / AC。如果无线是 TP-Link 的 AC 控制器，provider 填 "tplinkr"；如果是消费级易展路由器，填 "tplink"。问我 Web 后台密码，写进 site.json 的 apNodes；只读登录，不改 AP 设置，拿不到密码就跳过 Wi-Fi 数据。

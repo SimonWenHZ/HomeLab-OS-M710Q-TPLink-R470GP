@@ -1,5 +1,5 @@
 #!/bin/sh
-# HomeLab-OS 部署（OpenWrt / iStoreOS，M710Q）。在目标设备上以 root 运行。
+# HomeLab-OS 部署（OpenWrt / iStoreOS，M93p）。在目标设备上以 root 运行。
 #
 # 落点约定：
 #   - 程序部件装 overlay：/overlay/homelab-os/dist + /usr/local/bin/homelab-agent
@@ -65,7 +65,7 @@ echo "[2/7] 部署前端到 overlay"
 echo "  数据目录: $DATA_DIR"
 echo "  静态目录: $STATIC_DIR"
 mkdir -p "$APP_DIR" "$DATA_DIR"
-# 户型图是唯一需要跨版本保留的资产（GK41 有，M710Q 没有），先暂存
+# 户型图是唯一需要跨版本保留的资产（GK41 有，M93p 没有），先暂存
 KEEP_FP=""
 if [ -f "$DATA_DIR/dist/floorplan-layout.json" ]; then
   KEEP_FP=$DATA_DIR/dist/floorplan-layout.json

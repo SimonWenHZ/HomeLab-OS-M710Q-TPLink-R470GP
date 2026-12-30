@@ -1,11 +1,11 @@
 #!/bin/sh /etc/rc.common
 # OpenWrt procd service for homelab-agent (HomeLab UI).
 #
-# 所有路径与端口来自 /etc/homelab-agent.env（由 deploy/m710q/install.sh 生成），
+# 所有路径与端口来自 /etc/homelab-agent.env（由 deploy/m93p/install.sh 生成），
 # 这里不写死任何设备路径，换盘、换挂载点只改 env。
 #
 # HTTP :4180 供局域网直连 IP；HTTPS 入口是可选的，只在 env 里带了 HOMELAB_TLS_*
-# 且证书文件确实存在时才挂（M710Q 用 Let's Encrypt 的 /etc/acme/<域名>/）。
+# 且证书文件确实存在时才挂（M93p 用 Let's Encrypt 的 /etc/acme/<域名>/）。
 # 证书由 agent 热重读，ACME 续期后不用重启本服务。
 
 START=95

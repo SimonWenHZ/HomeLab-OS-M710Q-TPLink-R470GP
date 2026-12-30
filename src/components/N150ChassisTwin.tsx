@@ -13,6 +13,7 @@ import {
 import type { ChassisSpec, EthernetPort, HardwareIOTelemetry, NetworkSnapshot } from "../types/network";
 import { FanControlCard } from "./FanControlCard";
 import { N150Chassis, frontKeysOf, rearKeysOf, type Perspective } from "./N150Chassis";
+import { diskBusy } from "./diskActivity";
 import { SpecPortIcon, RearDp, RearUsb, RearLan } from "./ChassisSpec";
 import {
   ExplodedInspector,
@@ -608,6 +609,7 @@ export function N150ChassisTwin({ snap, feed }: { snap: NetworkSnapshot; feed: "
               online={!status}
               ports={ports}
               io={io}
+              diskBusy={!status && diskBusy(snap.storage)}
               manual={manual}
               onCamera={(view, manual) => setCamera({view, manual})}
               artPrefix={artPrefix}
