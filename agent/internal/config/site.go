@@ -89,6 +89,10 @@ type RoomMapping struct {
 type SiteConfig struct {
 	HostName         string   `json:"hostName,omitempty"`
 	RouterLabel      string   `json:"routerLabel,omitempty"`
+	// ModelLabel pins the board name the console shows. Some Lenovo BIOSes expose only
+	// the machine-type code in DMI (e.g. product_name "10AAS2M800"), so the site states
+	// the retail name it wants on the hardware page, e.g. "ThinkCentre M710q".
+	ModelLabel       string   `json:"modelLabel,omitempty"`
 	GatewayIP        string   `json:"gatewayIp,omitempty"`
 	LANSubnet        string   `json:"lanSubnet,omitempty"`
 	ModemIP          string   `json:"modemIp,omitempty"`
