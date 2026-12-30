@@ -26,6 +26,9 @@ export function HardwareSpecsCard({
     snap.router.memTotalGb > 0;
   const memPct = hasMem ? Math.min(100, (snap.router.memUsedGb! / snap.router.memTotalGb!) * 100) : 0;
   const io = snap.router.hardwareIo;
+  // 这台 M93P 的面和背板贴图是按产品照逐孔描的，端口编号/种类以贴图为准：
+  // 前面 USB 1、2，背面印着 3、4、5（没有第 6 个），视频一口 DP 一口 VGA。
+  const lenovoBox = /lenovo|m93p/i.test(`${snap.router.chassis?.plate ?? ""} ${snap.router.chassis?.model ?? ""}`);
   const portMacCounts: Record<string, number> = {};
   if (io?.lanPorts) {
     for (const pName of Object.values(io.lanPorts)) {
@@ -95,10 +98,23 @@ export function HardwareSpecsCard({
   };
   // 前面板四个 USB 单独占第一行，其余接口与板载设备排在第二行。
   type FrontIoBadge = { label: string; active: boolean; detail: string };
-  const frontIoUsbItems: FrontIoBadge[] = [
-    ...(io?.usb3Slots ?? []).map(usbPortItem),
-    ...(io?.usb2Slots ?? []).map(usbPortItem),
-  ];
+  // 按贴图上的编号给牌：槽位只按序号取遥测，插了设备就把设备名带出来。
+  const numberedSlotItem = (label: string, i: number): FrontIoBadge => {
+    const slot = (io?.usb3Slots ?? [])[i];
+    const dev = slot ? pluggedUsb.find((u) => u.portLabel === slot.portLabel) : undefined;
+    const active = Boolean(dev);
+    return {
+      label,
+      active,
+      detail: dev?.name || (active ? tr("已接入") : slot ? (slot.state === "unknown" ? "—" : tr("空闲")) : tr("—")),
+    };
+  };
+  const frontIoUsbItems: FrontIoBadge[] = lenovoBox
+    ? ["USB1", "USB2", "USB3", "USB4", "USB5"].map(numberedSlotItem)
+    : [
+        ...(io?.usb3Slots ?? []).map(usbPortItem),
+        ...(io?.usb2Slots ?? []).map(usbPortItem),
+      ];
   // The card reader and the Bluetooth radio are soldered to the board, but neither
   // is "in use" just because it shows up on the internal bus: the reader is idle
   // without media and the radio is off, so both report their real state.
@@ -114,14 +130,17 @@ export function HardwareSpecsCard({
     if (/蓝牙|bluetooth/i.test(label)) return { label, active: false, detail: tr("未启用") };
     return { label, active: true, detail: tr("板载") };
   };
-  // This box shows two DisplayPorts and no HDMI; the reference box keeps the old pair.
-  const lenovoBox = /lenovo|m93p/i.test(`${snap.router.chassis?.plate ?? ""} ${snap.router.chassis?.model ?? ""}`);
+  // This box shows one DisplayPort and one VGA; the reference box keeps the old pair.
   const videoBadges: FrontIoBadge[] = lenovoBox
-    ? [1, 2].map((n) => ({
-        label: `DP #${n}`,
-        active: io?.dp === "connected",
-        detail: io?.dp === "connected" ? tr("已连接") : tr("未接显示器"),
-      }))
+    ? [
+        {
+          label: "DP",
+          active: io?.dp === "connected",
+          detail: io?.dp === "connected" ? tr("已连接") : tr("未接显示器"),
+        },
+        // 这一版 agent 没有 VGA 遥测字段，只标板载，不猜连接状态。
+        { label: "VGA", active: false, detail: tr("板载接口") },
+      ]
     : [
         { label: "HDMI", active: io?.hdmi === "connected", detail: io?.hdmi === "connected" ? tr("已连接") : tr("未接显示器") },
         { label: "DisplayPort", active: io?.dp === "connected", detail: io?.dp === "connected" ? tr("已连接") : tr("未接显示器") },
