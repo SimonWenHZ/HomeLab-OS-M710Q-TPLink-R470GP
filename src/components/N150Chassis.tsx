@@ -3,6 +3,7 @@ import { memo, useEffect, useState, type ReactNode } from "react";
 import { ChassisLead } from "./ChassisLead";
 import { FanRotor } from "./FanRotor";
 import type { ChassisPort, ChassisSpec, EthernetPort, HardwareIOTelemetry } from "../types/network";
+import type { DiskPulseSlice } from "../store/diskPulseStore";
 
 import { framePose, panelScaleY, presetPose, setShellMm, shell, useChassisOrbit, type Perspective } from "./useChassisOrbit";
 import { M93P_LEADS, SpecLid, SpecPanel, SpecSide } from "./ChassisSpec";
@@ -32,7 +33,7 @@ export const rearKeysOf = (spec?: ChassisSpec) =>
 // socket is a square Lenovo plug and the photo shows it empty, so no lead is hung off it.
 // Only the network cables come out of this face.
 const isLenovoBox = (spec?: ChassisSpec) =>
-  !!spec && (/lenovo/i.test(spec.plate ?? "") || /m710/i.test(spec.model ?? ""));
+  !!spec && (/lenovo/i.test(spec.plate ?? "") || /m93p/i.test(spec.model ?? ""));
 const leadSpecFor = (spec?: ChassisSpec) =>
   spec && isLenovoBox(spec) ? { ...spec, rear: M93P_LEADS } : spec;
 // Socket centres in the rear panel's viewBox, shared by the artwork, lights and plugs.
@@ -287,8 +288,8 @@ type PanelProps = {
   ports: EthernetPort[];
   io?: HardwareIOTelemetry;
   online: boolean;
-  /** 磁盘正在读写：前面板硬盘灯（ThinkCentre 红点）跟着闪。 */
-  diskBusy?: boolean;
+  /** 硬盘灯：连续读写爆闪、单次命令点一下。 */
+  diskPulse?: DiskPulseSlice;
   artPrefix?: string;
 };
 function Face({ front, ports, io, online, still, artPrefix }: PanelProps & { front: boolean; still?: boolean }) {
@@ -762,7 +763,7 @@ function N150InteractiveChassis({ view, rpm, manual = false, onCamera, select, c
             preserveAspectRatio="none" data-face={front ? "front" : "rear"} style={panelStyle(spec, front)}>
             {spec ? (
               <SpecPanel spec={spec} front={front} ports={props.ports} io={props.io} online={props.online}
-                  diskBusy={props.diskBusy} artPrefix={props.artPrefix} />
+                  diskPulse={props.diskPulse} artPrefix={props.artPrefix} />
             ) : (
               <><Bezel /><Face {...props} front={front} /></>
             )}

@@ -65,6 +65,61 @@ func ReadBlockDiskStats(site *config.SiteConfig) map[string][2]uint64 {
 	return res
 }
 
+// DiskCounter holds the completed-command counters behind the physical HDD lamp.
+// The lamp on real hardware fires per command that reaches the controller, not
+// per byte, so these counters are the software equivalent of its trigger.
+type DiskCounter struct {
+	ReadIOs      uint64
+	ReadSectors  uint64
+	WriteIOs     uint64
+	WriteSectors uint64
+	InFlight     uint64
+}
+
+// AsBlockStat renders the counter in the /sys/block/<dev>/stat field order.
+func (c DiskCounter) AsBlockStat() BlockStat {
+	return BlockStat{ReadIOs: c.ReadIOs, ReadSectors: c.ReadSectors, WriteIOs: c.WriteIOs, WriteSectors: c.WriteSectors, InFlight: c.InFlight}
+}
+
+// ReadBlockDiskCounters reads /proc/diskstats completed-command counters for the
+// tracked devices. Pure kernel RAM, so it never wakes a sleeping disk.
+func ReadBlockDiskCounters(site *config.SiteConfig) map[string]DiskCounter {
+	res := make(map[string]DiskCounter, 2)
+	primary, secondary := TrackedBlockDevices(site)
+	if primary == "" && secondary == "" {
+		return res
+	}
+	b, err := os.ReadFile("/proc/diskstats")
+	if err != nil {
+		return res
+	}
+	for _, line := range strings.Split(string(b), "\n") {
+		f := strings.Fields(line)
+		if len(f) < 12 {
+			continue
+		}
+		dev := f[2]
+		if (primary == "" || dev != primary) && (secondary == "" || dev != secondary) {
+			continue
+		}
+		var vals [5]uint64
+		ok := true
+		for i, idx := range [5]int{3, 5, 7, 9, 11} {
+			n, err := strconv.ParseUint(f[idx], 10, 64)
+			if err != nil {
+				ok = false
+				break
+			}
+			vals[i] = n
+		}
+		if !ok {
+			continue
+		}
+		res[dev] = DiskCounter{ReadIOs: vals[0], ReadSectors: vals[1], WriteIOs: vals[2], WriteSectors: vals[3], InFlight: vals[4]}
+	}
+	return res
+}
+
 // ReadSataDriveTempC reads the kernel drivetemp hwmon temperature of block device base in Celsius.
 func ReadSataDriveTempC(base string) float64 { return readDriveTempC("/sys/class/hwmon", base) }
 

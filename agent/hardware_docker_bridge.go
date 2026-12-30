@@ -167,6 +167,11 @@ func (w *wakeTracer) m() hw.WakeMirror {
 func (w *wakeTracer) markOwn(r string, d time.Duration)          { w.inner.RunMarkOwn(w.m(), r, d) }
 func (w *wakeTracer) endOwn(r string, ok bool)                   { w.inner.RunEndOwn(w.m(), r, ok) }
 func (w *wakeTracer) sample(t time.Time, p string) *hw.WakeEvent { return w.inner.Sample(w.m(), t, p) }
+
+// sampleWith 用已读到的计数快照判定唤醒，省掉一次 /sys/block/<dev>/stat 读。
+func (w *wakeTracer) sampleWith(cur hw.BlockStat, ok bool, t time.Time, p string) *hw.WakeEvent {
+	return w.inner.SampleWith(w.m(), cur, ok, t, p)
+}
 func (h hwBridge) sataPowerLocked() string {
 	h.a.cache.mu.RLock()
 	defer h.a.cache.mu.RUnlock()

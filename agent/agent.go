@@ -180,6 +180,7 @@ type agentTelemetryCaches struct {
 	sataLastIO     time.Time
 	diskIOPrev     map[string]diskIOSample
 	diskIORates    map[string]diskIORate
+	diskPulse      *diskPulseRing
 	publishMu      sync.Mutex
 	cachedTelem    atomic.Pointer[cachedTelemetryPayload]
 	refreshTelemCh chan struct{}
@@ -387,6 +388,7 @@ func (a *Agent) startBackgroundWorkers() {
 	a.startWorker(func() { a.sub.ipVendors.Run(a.life.ctx, a.sub.traffic) })
 	a.startWorker(func() { a.sub.autopilot.Run(a.life.ctx, a) })
 	a.startWorker(a.telemetryPublisher)
+	a.startWorker(a.diskPulseSampler)
 }
 
 func (a *Agent) uiActive() bool {

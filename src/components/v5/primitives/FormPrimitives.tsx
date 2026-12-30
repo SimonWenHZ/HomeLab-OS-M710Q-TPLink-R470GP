@@ -8,6 +8,7 @@ import {
   IconShieldAlert as ShieldAlert,
 } from "../KubaiIcons";
 import type { MihomoMode } from "../../../types/network";
+import { useDiskPulseDevice, type DiskPulseSlice } from "../../../store/diskPulseStore";
 import { CenteredModal, ModalHeader } from "./ModalPrimitives";
 
 /** Official Ubiquiti-Inspired Narrow Grayscale "H" Brand Mark */
@@ -39,14 +40,18 @@ export function PortSocketSvg({ up, speedMbps, selected }: { up: boolean; speedM
   );
 }
 
-/** Drive Bay Dual-Color Read/Write Activity LEDs (Blue = Read, Green = Write) */
-export function DriveActivityLeds({ readMBs = 0, writeMBs = 0, sleeping = false }: { readMBs?: number; writeMBs?: number; sleeping?: boolean }) {
-  const reading = !sleeping && readMBs > 0.01;
-  const writing = !sleeping && writeMBs > 0.01;
+/** Drive Bay Dual-Color Read/Write Activity LEDs (Blue = Read, Green = Write)
+ *  真机那颗灯认的是"每条到达控制器的命令"，不是字节量，所以这里也按 500 ms 窗口内的
+ *  完成命令数点灯：连续读写跑 10 Hz 爆闪，单次命令只点一下。MB/s 只留在 title 里。 */
+export function DriveActivityLeds({ readMBs = 0, writeMBs = 0, sleeping = false, device }: { readMBs?: number; writeMBs?: number; sleeping?: boolean; device?: string | null }) {
+  const pulse = useDiskPulseDevice(device);
+  const reading = !sleeping && (pulse.read.run || pulse.read.on);
+  const writing = !sleeping && (pulse.write.run || pulse.write.on);
+  const burst = (s: DiskPulseSlice) => (!sleeping && s.run ? " u5-led-burst" : "");
   return (
     <span className="inline-flex items-center gap-1" title={sleeping ? tr("磁盘休眠待机") : tr("读取 {0} MB/s  写入 {1} MB/s", readMBs.toFixed(1), writeMBs.toFixed(1))}>
-      <span className={`inline-block h-[6px] w-[6px] rounded-full ${reading ? "u5-led-read-active" : sleeping ? "bg-[var(--u5-offline)]" : "bg-[var(--u5-blue)]/45"}`} />
-      <span className={`inline-block h-[6px] w-[6px] rounded-full ${writing ? "u5-led-write-active" : sleeping ? "bg-[var(--u5-offline)]" : "bg-[var(--u5-ok)]/45"}`} />
+      <span className={`inline-block h-[6px] w-[6px] rounded-full ${reading ? `u5-led-read-active${burst(pulse.read)}` : sleeping ? "bg-[var(--u5-offline)]" : "bg-[var(--u5-blue)]/45"}`} />
+      <span className={`inline-block h-[6px] w-[6px] rounded-full ${writing ? `u5-led-write-active${burst(pulse.write)}` : sleeping ? "bg-[var(--u5-offline)]" : "bg-[var(--u5-ok)]/45"}`} />
     </span>
   );
 }

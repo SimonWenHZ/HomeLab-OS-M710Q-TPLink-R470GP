@@ -26,6 +26,7 @@ func (h toolsRoutes) register(mux *http.ServeMux) {
 	mux.HandleFunc("/api/v1/tools/caddy/routes", db.handleCaddyRoutes)
 	mux.HandleFunc("/api/v1/tools/storage/usage", hw.handleUsage)
 	mux.HandleFunc("/api/v1/tools/storage/wake", hw.handleDiskWake)
+	mux.HandleFunc("/api/v1/tools/storage/pulse", a.handleDiskPulse)
 	mux.HandleFunc("/api/v1/tools/storage/smart", hw.handleSmart)
 	mux.HandleFunc("/api/v1/tools/storage/samba", ob.handleSambaSessions)
 	mux.HandleFunc("/api/v1/tools/snapshots", ob.handleSnapshots)
@@ -100,8 +101,8 @@ func (h toolsRoutes) handleConfirm(w http.ResponseWriter, r *http.Request) {
 }
 
 // Piggybacks on the existing background probe: one sysfs read, one stat.
+// 盘唤醒判定已并入 500ms 磁盘脉冲采样（disk_pulse.go），这里不再重复读 stat。
 func (h toolsRoutes) toolsTick(dockers []DockerTelemetry) {
-	hwBridge(h).sampleDiskWake()
 	h.watchSafeops()
 	if dockers != nil {
 		dockerBridge(h).auditContainerHealth(dockers)

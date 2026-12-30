@@ -13,7 +13,7 @@ import {
 import type { ChassisSpec, EthernetPort, HardwareIOTelemetry, NetworkSnapshot } from "../types/network";
 import { FanControlCard } from "./FanControlCard";
 import { N150Chassis, frontKeysOf, rearKeysOf, type Perspective } from "./N150Chassis";
-import { diskBusy } from "./diskActivity";
+import { useDiskPulse } from "../store/diskPulseStore";
 import { SpecPortIcon, RearDp, RearUsb, RearLan } from "./ChassisSpec";
 import {
   ExplodedInspector,
@@ -61,17 +61,17 @@ export function portLoad(p?: EthernetPort): "idle" | "active" | "busy" | "hot" |
   return share >= 0.85 ? "hot" : share >= 0.5 ? "busy" : peak >= 0.1 ? "active" : "idle";
 }
 
-/** The rear legend, in the panel's own left-to-right order. */
-const REAR_LEGEND: { id: string; label: string; mark: "dc" | "dp" | "usb" | "rj45"; note: string }[] = [
+/** The rear legend, in the panel's own left-to-right order (upper row first where two
+    sockets share a column). Only the connectors this box really carries are listed. */
+const REAR_LEGEND: { id: string; label: string; mark: "dc" | "dp" | "usb" | "rj45" | "vga"; note: string }[] = [
   { id: "DC", label: tr("电源"), mark: "dc", note: "20V 方口" },
   { id: "DP1", label: "DP1", mark: "dp", note: "DisplayPort" },
-  { id: "DP2", label: "DP2", mark: "dp", note: "DisplayPort" },
-  { id: "USB6", label: "USB6", mark: "usb", note: "USB 3.0" },
-  { id: "USB5", label: "USB5", mark: "usb", note: "USB 3.0" },
   { id: "USB4", label: "USB4", mark: "usb", note: "USB 3.0" },
   { id: "USB3", label: "USB3", mark: "usb", note: "USB 3.0" },
   { id: "LAN", label: "LAN", mark: "rj45", note: "加装卡" },
+  { id: "VGA", label: "VGA", mark: "vga", note: "视频输出" },
   { id: "WAN", label: "WAN", mark: "rj45", note: "板载" },
+  { id: "USB5", label: "USB5", mark: "usb", note: "USB 3.0" },
 ];
 const rearLegendOf = (id: string) => REAR_LEGEND.find(r => r.id === id);
 
@@ -96,6 +96,18 @@ function DcBoxMark() {
   );
 }
 
+/** DE-15 shell seen from the back: metal frame, the tapered mouth, two jack screws. */
+function VgaMark() {
+  return (
+    <LegendFrame viewBox="-9.6 -4.2 19.2 8.4">
+      <rect x={-8.4} y={-3.4} width={16.8} height={6.8} rx={0.7} fill="none"
+        stroke="var(--u5-ink-3)" strokeWidth={1.1} />
+      <path d="M-5.3 -1.7H5.3L4.1 1.7H-4.1Z" fill="none"
+        stroke="var(--u5-ink-3)" strokeWidth={1.0} strokeLinejoin="round" />
+    </LegendFrame>
+  );
+}
+
 /** Same chip row as the front face, listing every connector the rear panel really carries. */
 export function RearSpecs({ active, select, ports }: {
   active: string; select: (id: string) => void; ports: EthernetPort[];
@@ -108,6 +120,7 @@ export function RearSpecs({ active, select, ports }: {
           const Mark = r.mark === "dc" ? DcBoxMark
             : r.mark === "dp" ? () => <LegendFrame viewBox="-9.6 -4.2 19.2 8.4"><RearDp x={0} y={0} /></LegendFrame>
             : r.mark === "usb" ? () => <LegendFrame viewBox="-7.4 -3.8 14.8 7.6"><RearUsb x={0} y={0} no="" /></LegendFrame>
+            : r.mark === "vga" ? VgaMark
             : () => <LegendFrame viewBox="-9.2 -6.2 18.4 12.4"><RearLan x={0} y={0} w={15.8} h={9.3} online={false} still /></LegendFrame>;
           return (
             <button type="button" key={r.id} aria-pressed={r.id === active}
@@ -311,8 +324,12 @@ function frontBounds(id: string) {
   return "-23 -22 46 44";
 }
 
-/** Drive lamp on the legend: the printed battery mark above the round indicator bore. */
+/** Drive lamp on the legend: the printed battery mark above the round indicator bore.
+ * 机身那颗灯是主板直驱的读写灯，所以图例里的内点心也跟同一份 500 ms 脉冲一起点：
+ * 连续读写时爆闪，单次命令只点一下，空闲回落到原来的灰色丝印点。 */
 function HddLegendIcon() {
+  const pulse = useDiskPulse();
+  const lit = pulse.run || pulse.on;
   return (
     <svg className="bk-io" viewBox="-20 -16 40 32" aria-hidden="true" fill="none"
       stroke="var(--u5-ink-3)" strokeWidth="1.5" strokeLinecap="round">
@@ -320,7 +337,9 @@ function HddLegendIcon() {
       <path d="M-4.2 -9.4V-2.6A4.2 1.6 0 0 0 4.2 -2.6V-9.4" />
       <path d="M-4.2 -9.4A4.2 1.6 0 0 1 4.2 -9.4" />
       <circle cx={0} cy={5.6} r={5.4} />
-      <circle cx={0} cy={5.6} r={2.2} fill="var(--u5-ink-3)" stroke="none" opacity={0.5} />
+      <circle cx={0} cy={5.6} r={2.2} stroke="none"
+        fill={lit ? "#ff3a2e" : "var(--u5-ink-3)"} opacity={lit ? 1 : 0.5}
+        className={lit ? `bk-hdd-dot${pulse.run ? " bk-hdd--burst" : ""}` : undefined} />
     </svg>
   );
 }
@@ -367,7 +386,7 @@ export function FrontPorts({active,select,io,artPrefix,spec,ports=[]}: {
   // This front carries a power button, the drive lamp, the microphone and headphone
   // sockets and two USB sockets — nothing else, so the legend lists exactly those and
   // drops the card reader the config still mentions.
-  const lenovoFace = !!spec && (/lenovo/i.test(spec.plate ?? "") || /m710/i.test(spec.model ?? ""));
+  const lenovoFace = !!spec && (/lenovo/i.test(spec.plate ?? "") || /m93p/i.test(spec.model ?? ""));
   const keys = lenovoFace ? ["Power", "HDD", "MIC", "JACK", "USB1", "USB2"] : frontKeysOf(spec);
   const legendButton = (id: string) => {
     const i = keys.indexOf(id);
@@ -505,6 +524,8 @@ export function N150ChassisTwin({ snap, feed }: { snap: NetworkSnapshot; feed: "
     feed === "paused" ? tr("已暂停") : feed === "offline" || expired ? tr("数据已过期") : !sampledAt ? tr("等待采样") : "";
   const ports = status ? [] : snap.ports;
   const io = status ? undefined : router.hardwareIo;
+  // 硬盘灯跟着完成命令数闪：500ms 一帧，连续读写时 10 Hz 爆闪、单次命令只点一下。
+  const pulse = useDiskPulse();
   const fan = !status && router.fan?.available ? router.fan : undefined;
   const watts = !status && router.cpuPowerW != null ? `${router.cpuPowerW.toFixed(1)} W` : "—";
   useEffect(() => {
@@ -609,7 +630,7 @@ export function N150ChassisTwin({ snap, feed }: { snap: NetworkSnapshot; feed: "
               online={!status}
               ports={ports}
               io={io}
-              diskBusy={!status && diskBusy(snap.storage)}
+              diskPulse={pulse}
               manual={manual}
               onCamera={(view, manual) => setCamera({view, manual})}
               artPrefix={artPrefix}

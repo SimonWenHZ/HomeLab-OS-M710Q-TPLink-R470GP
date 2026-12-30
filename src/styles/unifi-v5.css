@@ -616,9 +616,20 @@
   animation-delay: 0.35s;
 }
 
+/* 连续读写：真机灯不是常亮，而是 ~10 Hz 高频闪（亮 60 ms / 灭 40 ms）。 */
+@keyframes u5LedBurst {
+  0%, 60% { opacity: 1; transform: scale(1.08); }
+  60.01%, 100% { opacity: 0.16; transform: scale(0.92); }
+}
+
+.u5-led-burst {
+  animation: u5LedBurst 0.1s steps(1, end) infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .u5-led-read-active,
-  .u5-led-write-active {
+  .u5-led-write-active,
+  .u5-led-burst {
     animation: none;
     opacity: 1;
     transform: none;

@@ -315,7 +315,7 @@ export function MobileDriveSelector({
                 >
                   {isStandby ? tr("休眠") : isValidNum(d.tempC) && d.tempC > 0 ? `${Math.round(d.tempC)}°C` : "—"}
                 </span>
-                <DriveActivityLeds readMBs={d.readMBs} writeMBs={d.writeMBs} sleeping={isStandby} />
+                <DriveActivityLeds readMBs={d.readMBs} writeMBs={d.writeMBs} sleeping={isStandby} device={d.smartKey} />
               </div>
             </div>
 
@@ -406,7 +406,7 @@ export function DesktopDriveBayGrid({
                   <span className={`truncate text-[length:var(--u5-fs-base)] font-semibold ${isActiveUsage ? "text-[var(--u5-blue)]" : "text-[var(--u5-ink)]"}`}>
                     {slotLabel}
                   </span>
-                  <DriveActivityLeds readMBs={d.readMBs} writeMBs={d.writeMBs} sleeping={isStandby} />
+                  <DriveActivityLeds readMBs={d.readMBs} writeMBs={d.writeMBs} sleeping={isStandby} device={d.smartKey} />
                   <span
                     className={`u5-mono text-[length:var(--u5-fs-sm)] font-semibold ${
                       isStandby
@@ -543,7 +543,7 @@ export function DesktopDriveSlimSwitcher({
                   <span className={`truncate text-[length:var(--u5-fs-base)] font-semibold ${isSelected ? "text-[var(--u5-blue)]" : "text-[var(--u5-ink)]"}`}>
                     {driveSlotLabel(d, idx)}
                   </span>
-                  <DriveActivityLeds readMBs={d.readMBs} writeMBs={d.writeMBs} sleeping={isStandby} />
+                  <DriveActivityLeds readMBs={d.readMBs} writeMBs={d.writeMBs} sleeping={isStandby} device={d.smartKey} />
                   <span
                     className={`u5-mono text-[length:var(--u5-fs-xs)] font-medium ${
                       isStandby || !isValidNum(d.tempC) || d.tempC <= 0 ? "text-[var(--u5-ink-3)]" : "text-[var(--u5-ok)]"

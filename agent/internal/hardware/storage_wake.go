@@ -271,9 +271,11 @@ func (s *WakeState) RunEndOwn(m WakeMirror, reason string, okRun bool) {
 	m.Mu.Unlock()
 }
 
-// Sample reads m.StatPath, detects a wake transition under m.Mu, resolves holders unlocked, and commits the event.
-func (s *WakeState) Sample(m WakeMirror, now time.Time, power string) *WakeEvent {
-	cur, ok := ReadWakeStat(m.StatPath)
+// SampleWith evaluates a counter snapshot the caller already read, detects a wake
+// transition under m.Mu, resolves holders unlocked, and commits the event. Callers
+// that sample more often than the sysfs read (the 500ms I/O pulse sampler feeds it
+// the /proc/diskstats counters) avoid a second read this way.
+func (s *WakeState) SampleWith(m WakeMirror, cur BlockStat, ok bool, now time.Time, power string) *WakeEvent {
 	m.Mu.Lock()
 	s.HavePrev = *m.HavePrev
 	ev := s.SampleLocked(cur, ok, now, power)
@@ -288,6 +290,12 @@ func (s *WakeState) Sample(m WakeMirror, now time.Time, power string) *WakeEvent
 	m.syncFrom(s)
 	m.Mu.Unlock()
 	return ev
+}
+
+// Sample reads m.StatPath, detects a wake transition under m.Mu, resolves holders unlocked, and commits the event.
+func (s *WakeState) Sample(m WakeMirror, now time.Time, power string) *WakeEvent {
+	cur, ok := ReadWakeStat(m.StatPath)
+	return s.SampleWith(m, cur, ok, now, power)
 }
 
 // FormatWakeAudit formats the audit summary and structured fields for a WakeEvent.

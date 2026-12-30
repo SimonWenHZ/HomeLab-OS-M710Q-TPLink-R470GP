@@ -18,6 +18,19 @@ writeFileSync(htmlPath, stamped);
 const stampedCount = (stamped.match(/\?v=/g) || []).length;
 console.log(`[stamp] ${stampedCount} asset reference(s) -> ?v=${stamp}`);
 
+// --- 1b. 贴图同样要带版本：/assets/* 是 immutable，固定文件名的 png 换图后
+//     浏览器一年内都不会回源，必须在 JS 里的引用上带 ?v=<build stamp>。
+const jsPath = "dist/assets/index.js";
+let js = readFileSync(jsPath, "utf8");
+const imgRef = /\/assets\/([A-Za-z0-9_.-]+\.(?:png|jpe?g|webp|svg))(?!\?)/g;
+const imgHits = new Set();
+js = js.replace(imgRef, (_m, name) => {
+  imgHits.add(name);
+  return `/assets/${name}?v=${stamp}`;
+});
+writeFileSync(jsPath, js);
+console.log(`[stamp] ${imgHits.size} image reference(s) -> ?v=${stamp}`);
+
 // --- 2. filename guard ---
 const HASH_LIKE = /-[0-9a-f]{6,}\.|[.-][0-9a-f]{8}\.[a-z0-9]+$/i;
 const DATE_LIKE = /(20\d{6})|(20\d{2}[-_.]?\d{2}[-_.]?\d{2})/;

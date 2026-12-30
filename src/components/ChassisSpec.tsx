@@ -1,5 +1,6 @@
 import { memo, useId, type ReactNode } from "react";
 import type { ChassisPort, ChassisSpec, EthernetPort, HardwareIOTelemetry } from "../types/network";
+import type { DiskPulseSlice } from "../store/diskPulseStore";
 import { BRAND_BADGE, BRAND_I_DOT } from "./brandBadge";
 import { HDMI_H, HDMI_PATHS, HDMI_W } from "./hdmiWordmark";
 // The signed-off front plate, rasterised from the vector art. The 3D scene gives this face
@@ -149,7 +150,7 @@ const BRAND = { x: 135.1, y: 3.9, w: 26.8, h: 9.4 };
 const HDD_LAMP = { x: 26.45, y: 23.6, r: 0.46 };
 
 const isLenovoFace = (spec: ChassisSpec) =>
-  /lenovo/i.test(spec.plate ?? "") || /m710/i.test(spec.model ?? "");
+  /lenovo/i.test(spec.plate ?? "") || /m93p/i.test(spec.model ?? "");
 
 function LenovoFrontPlate({ spec, hasHdd, online, still }: { spec: ChassisSpec; hasHdd: boolean; online: boolean; still?: boolean }) {
   const uid = useId().replace(/:/g, "");
@@ -465,8 +466,8 @@ type PanelProps = {
   ports: EthernetPort[];
   io?: HardwareIOTelemetry;
   online: boolean;
-  /** 磁盘正在读写：ThinkCentre 标志上的红点（硬盘指示灯）跟着闪。 */
-  diskBusy?: boolean;
+  /** 硬盘灯：run 时连续爆闪（10 Hz），只在轻载单脉冲时点一下。 */
+  diskPulse?: DiskPulseSlice;
   still?: boolean;
   artPrefix?: string;
 };
@@ -531,32 +532,33 @@ export const M93P_FRONT_PORTS: ChassisPort[] = [
   { id: "USB2", kind: "usb3", x: 85.75, y: 21.5 },
 ];
 
-// What this box really carries on its back, read off the unit (I217-LM onboard NIC, I210
-// add-in card, no external serial port wired out) and the photo: the top row is a blanked
-// D-Sub cut-out marked 1 beside the added card's RJ45 marked 2, the bottom row is the
-// square power jack, two video sockets, four USB 3 ports and the onboard RJ45. The panel
-// layer draws all of it, and the hit targets come from this list rather than the stale
-// port row in site.json.
-export const M93P_REAR_PORTS = [
-  { id: "DC", x: 22.75, y: 24.55, w: 11.1, h: 4.9, label: "DC" },
-  { id: "DP1", x: 42.95, y: 24.3, w: 16.4, h: 5.8, label: "DP" },
-  { id: "DP2", x: 83.9, y: 24.3, w: 16.4, h: 5.8, label: "" },
-  { id: "USB6", x: 65.0, y: 23.75, w: 13.2, h: 5.9, label: "6" },
-  { id: "USB5", x: 102.85, y: 23.75, w: 13.2, h: 5.9, label: "5" },
-  { id: "USB4", x: 120.1, y: 23.75, w: 13.2, h: 5.9, label: "4" },
-  { id: "USB3", x: 137.2, y: 23.75, w: 13.2, h: 5.9, label: "3" },
-  { id: "LAN", x: 148.3, y: 9.5, w: 15.8, h: 9.3, label: "2" },
-  { id: "WAN", x: 154.8, y: 26.05, w: 15.8, h: 9.3, label: "WAN" },
-] as const;
+// What this box really carries on its back, read off the plate artwork traced from the
+// product photo (all coordinates in the plate's own 179 x 34.5 mm viewBox): the square
+// power jack, one DisplayPort, three USB 3 ports numbered 4, 3 and 5, the VGA socket, and
+// the two RJ45s — the added card's port sits up on the upper row and carries LAN, the
+// onboard one sits in the bottom row and carries WAN. The bitmap draws all of it, so the
+// hit targets come from this list rather than from the stale port row in site.json.
+type M93PRearPort = { id: string; x: number; y: number; w: number; h: number; label?: string };
+
+export const M93P_REAR_PORTS: M93PRearPort[] = [
+  { id: "DC", x: 22.68, y: 29.04, w: 12.31, h: 6.66, label: "DC" },
+  { id: "DP1", x: 42.87, y: 28.55, w: 16.65, h: 6.70, label: "DP" },
+  { id: "USB4", x: 64.88, y: 27.53, w: 13.40, h: 5.99, label: "4" },
+  { id: "USB3", x: 87.21, y: 27.55, w: 13.33, h: 5.96, label: "3" },
+  { id: "LAN", x: 113.18, y: 12.20, w: 14.85, h: 13.20, label: "LAN" },
+  { id: "VGA", x: 112.87, y: 27.92, w: 14.84, h: 8.12, label: "VGA" },
+  { id: "WAN", x: 140.62, y: 22.95, w: 14.85, h: 13.20, label: "WAN" },
+  { id: "USB5", x: 159.47, y: 27.44, w: 13.33, h: 5.96, label: "5" },
+];
 
 // The cables this face actually carries, at the real socket centres: the square Lenovo
-// power plug seated in its socket, and the two network leads (added LAN card on the upper
-// row, onboard WAN below). site.json still lists the reference box's old port row, so the
+// power plug seated in its socket, the LAN lead off the upper-row port and the WAN lead
+// off the bottom-row one. site.json still lists the reference box's old port row, so the
 // 3D shell hangs its cords off these positions instead of off that list.
 export const M93P_LEADS: ChassisPort[] = [
-  { id: "DC-20V", kind: "dc-square", x: 22.75, y: 24.55, label: "DC" },
-  { id: "ETH1", kind: "rj45", x: 148.3, y: 7.9, label: "LAN" },
-  { id: "ETH0", kind: "rj45", x: 154.8, y: 23.5, label: "WAN" },
+  { id: "DC-20V", kind: "dc-square", x: 22.68, y: 29.04, label: "DC" },
+  { id: "ETH1", kind: "rj45", x: 113.18, y: 10.60, label: "LAN" },
+  { id: "ETH0", kind: "rj45", x: 140.62, y: 20.40, label: "WAN" },
 ];
 
 export function RearDp({ x, y }: { x: number; y: number }) {
@@ -723,7 +725,7 @@ function LenovoRearPlate({ online, still }: { online: boolean; still?: boolean }
   );
 }
 
-export function SpecPanel({ spec, front, ports, io, online, diskBusy, still, artPrefix }: PanelProps) {
+export function SpecPanel({ spec, front, ports, io, online, diskPulse, still, artPrefix }: PanelProps) {
   // The front of this box carries no audio sockets, so the jack the config lists there is
   // dropped from the drawing and from the hit targets instead of being painted onto the mesh.
   const lenovoFace = isLenovoFace(spec);
@@ -772,9 +774,9 @@ export function SpecPanel({ spec, front, ports, io, online, diskBusy, still, art
           {online && (
             <circle cx={13.17} cy={21.02} r={0.655} fill="#46f07d" className="bk-power-led" />
           )}
-          {online && diskBusy && (
-            <circle cx={170.61} cy={22.47} r={0.615} fill="#ff3a2e"
-              className={still ? "bk-hdd-glow" : "bk-hdd-glow bk-hdd"} />
+          {online && diskPulse && (diskPulse.run || diskPulse.on) && (
+            <circle cx={170.61} cy={22.47} r={0.64} fill="#ff3a2e"
+              className={`bk-hdd-glow${!still && diskPulse.run ? " bk-hdd--burst" : ""}`} />
           )}
         </>
       ) : !front && isLenovoFace(spec) ? (

@@ -115,7 +115,7 @@ export function HardwareSpecsCard({
     return { label, active: true, detail: tr("板载") };
   };
   // This box shows two DisplayPorts and no HDMI; the reference box keeps the old pair.
-  const lenovoBox = /lenovo|m710/i.test(`${snap.router.chassis?.plate ?? ""} ${snap.router.chassis?.model ?? ""}`);
+  const lenovoBox = /lenovo|m93p/i.test(`${snap.router.chassis?.plate ?? ""} ${snap.router.chassis?.model ?? ""}`);
   const videoBadges: FrontIoBadge[] = lenovoBox
     ? [1, 2].map((n) => ({
         label: `DP #${n}`,
