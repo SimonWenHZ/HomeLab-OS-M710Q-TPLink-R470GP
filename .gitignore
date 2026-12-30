@@ -28,3 +28,7 @@ floorplan-layout.json
 
 # Local promo material
 /marketing/
+
+build/
+package-lock.json
+agent/build-*/
