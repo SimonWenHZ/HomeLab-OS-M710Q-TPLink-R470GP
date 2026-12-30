@@ -400,6 +400,8 @@ export function FrontPorts({active,select,io,artPrefix,spec,ports=[]}: {
           <MicLegendIcon />
         ) : id === "JACK" ? (
           <JackLegendIcon />
+        ) : id === "Power" && configured ? (
+          <SpecPortIcon p={configured} ports={ports} io={io} online iconScale={0.92} />
         ) : configured ? (
           <SpecPortIcon p={configured} ports={ports} io={io} online />
         ) : id === "HDD" ? (

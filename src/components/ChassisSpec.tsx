@@ -338,13 +338,15 @@ function Rj45({ port, online }: { port?: EthernetPort; online: boolean }) {
   );
 }
 
-function Port({ p, io, ports, online, still, compact }: {
+function Port({ p, io, ports, online, still, compact, compactScale }: {
   p: ChassisPort;
   io?: HardwareIOTelemetry;
   ports: EthernetPort[];
   online: boolean;
   still?: boolean;
   compact?: boolean;
+  /** 小图上个别端口要单独放大时用（图例里的电源键放大一倍）。 */
+  compactScale?: number;
 }) {
   const eth = p.kind === "rj45" ? ports.find((x) => x.id.toUpperCase() === p.id.toUpperCase()) : undefined;
   const usbIndex = Number(p.id.match(/(\d+)\s*$/)?.[1] ?? "0") - 1;
@@ -363,7 +365,7 @@ function Port({ p, io, ports, online, still, compact }: {
       // Dark key cap seated in a bright metal ring; the only light is the small
       // lamp at the centre, green while the router is up.
       return (
-        <g transform={compact ? "scale(.46)" : undefined}>
+        <g transform={compact ? `scale(${compactScale ?? 0.46})` : undefined}>
           <circle r={6.35} fill="#0a0b0d" stroke="#8d9298" strokeWidth={0.4} />
           <circle r={5.85} fill="url(#spec-key)" />
           <path d="M-2.4 -4.9A5.8 5.8 0 0 0 -4.9 2.2" stroke="#d2d8df" strokeWidth={0.9} fill="none" opacity={0.22} />
@@ -473,15 +475,17 @@ type PanelProps = {
 };
 
 // One connector on its own, for the front-panel chips beside the drawing.
-export function SpecPortIcon({ p, ports = [], io, online }: {
+export function SpecPortIcon({ p, ports = [], io, online, iconScale }: {
   p: ChassisPort;
   ports?: EthernetPort[];
   io?: HardwareIOTelemetry;
   online: boolean;
+  /** 图例小图上的放大倍率，缺省沿用各端口自己的紧凑比例。 */
+  iconScale?: number;
 }) {
   return (
     <svg className="bk-io" viewBox="-9 -7 18 14" aria-hidden="true" fill="#f4f5f6">
-      <Port p={p} io={io} ports={ports} online={online} still compact />
+      <Port p={p} io={io} ports={ports} online={online} still compact compactScale={iconScale} />
     </svg>
   );
 }
