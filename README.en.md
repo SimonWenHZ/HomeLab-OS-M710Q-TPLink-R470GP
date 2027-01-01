@@ -59,7 +59,7 @@ The gateway does not flash the APs, does not unlock SSH and does not need `opens
 
 | | |
 | --- | --- |
-| Architecture | x86-64 only. The chassis pictures show the M93p above: power button, two USB 3.0 ports (numbered 1 and 2) and the audio sockets on the front, two DisplayPorts and six USB 3.0 ports on the back |
+| Architecture | x86-64 only. The chassis pictures show the M93p above: power button, two USB 3.0 ports (numbered 1 and 2) and the audio sockets on the front; one DisplayPort, one VGA port and three USB 3.0 ports (numbered 3, 4 and 5) on the back, plus two RJ45 jacks |
 | System | OpenWrt with fw4 (nftables) and cgroup v2, and `curl` installed |
 | Network | WAN is PPPoE on `eth0` (`pppoe-wan`), LAN is `br-lan` (`eth1`) |
 | Time zone | Daily totals and schedules use UTC+8 |

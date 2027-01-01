@@ -59,7 +59,7 @@ WAN 走 `eth0` 上的 PPPoE（`pppoe-wan`），LAN 是 `eth1` 上的 `br-lan`；
 
 | | |
 | --- | --- |
-| 架构 | 只支持 x86-64。机箱图按上面那台 M93p 绘制：前面板电源键、两个 USB 3.0（编号 1、2）、麦克风与耳机孔，背板两个 DP 与六个 USB 3.0 |
+| 架构 | 只支持 x86-64。机箱图按上面那台 M93p 绘制：前面板电源键、两个 USB 3.0（编号 1、2）、麦克风与耳机孔；背板一个 DP、一个 VGA、三个 USB 3.0（编号 3、4、5），以及两个 RJ45 网口 |
 | 系统 | OpenWrt，fw4（nftables），cgroup v2，并装好 `curl` |
 | 网络 | WAN 为 `eth0` 上的 PPPoE（`pppoe-wan`），LAN 为 `br-lan`（`eth1`） |
 | 时区 | 每日统计和排期用北京时间 |
